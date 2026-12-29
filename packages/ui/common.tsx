@@ -19,7 +19,14 @@ export function Portrait({ role }: { role: Role }) {
     <div
       className="portrait"
       style={{
-        backgroundPosition: (i % 3) * 50 + "% " + Math.floor(i / 3) * 50 + "%",
+        ...(i >= 9
+          ? {
+              backgroundImage: "url(/legends.png)",
+              backgroundSize: "300% 100%",
+            }
+          : {}),
+        backgroundPosition:
+          (i % 3) * 50 + "% " + (i >= 9 ? 0 : Math.floor(i / 3) * 50) + "%",
       }}
     />
   );
@@ -57,9 +64,11 @@ export function Timer({ s }: { s: PublicView }) {
     <div className={"timer" + (sec < 6 ? " late" : "")}>
       {s.paused
         ? "Pause"
-        : sec === 0 && s.rules.manual
-          ? "Warte auf Freigabe"
-          : Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0")}
+        : sec === 0 && s.rules.director
+          ? "Freie Zeit"
+          : sec === 0 && s.rules.manual
+            ? "Warte auf Freigabe"
+            : Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0")}
     </div>
   );
 }
@@ -93,6 +102,7 @@ export function Roster({
             {p.role ? <Portrait role={p.role} /> : <Avatar i={p.avatar} />}
             <div className="grow">
               {p.name}
+              {p.table && <small>Am Tisch</small>}
               {p.role && <small>{roles[p.role][0]}</small>}
               {!p.online && (
                 <small>
@@ -126,6 +136,12 @@ export function Result({ s }: { s: PublicView }) {
   return (
     <>
       <Roster s={s} />
+      {s.mvp && (
+        <section className="panel mvp">
+          <div className="eyebrow">MVP der Runde</div>
+          <h2>{s.mvp}</h2>
+        </section>
+      )}
       <section className="panel">
         <h3>
           <Sparkles size={20} /> Auszeichnungen

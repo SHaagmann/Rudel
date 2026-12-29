@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { wolfCount } from "../../packages/engine/deck";
 import { useEffect, useState } from "react";
 import {
   ChevronRight,
@@ -22,8 +23,11 @@ import {
   phases,
   type Command,
   type PublicView,
-  type RecordView,
+  type AdminView,
 } from "../../packages/shared";
+import { Mode, Director } from "./director";
+import { Archive } from "./archive";
+import { recording } from "./narration";
 import { Settings } from "./settings";
 
 function Lobby({
@@ -80,6 +84,16 @@ function Lobby({
         )}
       </section>
       <div className="stack">
+        {send ? (
+          <Mode s={s} send={send} />
+        ) : (
+          s.rules.director && (
+            <b className="notice">
+              Manuelle Spielleitung · Rollen und Nachtaktionen sind für die
+              Spielleitung sichtbar.
+            </b>
+          )
+        )}
         <Roster
           s={s}
           kick={send ? (id) => send({ cmd: "kick", id }) : undefined}
@@ -88,6 +102,11 @@ function Lobby({
           <section className="panel row">
             <div>
               <b>{s.rules.mode}</b>
+              {s.people.length >= 5 && (
+                <small>
+                  Rudelgröße · {wolfCount(s.rules, s.people.length)}
+                </small>
+              )}
               <small>
                 {s.rules.discussion} s Diskussion · {s.rules.vote} s Wahl
               </small>
@@ -99,7 +118,9 @@ function Lobby({
             >
               {s.people.length < 5
                 ? "Noch " + (5 - s.people.length) + " bis zum Start"
-                : "Runde starten"}{" "}
+                : s.rules.director
+                  ? "Zufällig austeilen"
+                  : "Runde starten"}{" "}
               <Play size={18} />
             </button>
           </section>
@@ -119,6 +140,11 @@ function Stage({ s }: { s: PublicView }) {
   return (
     <>
       <section className="stage" key={s.turn}>
+        {s.announcement && (
+          <p className="notice" role="status">
+            {s.announcement}
+          </p>
+        )}
         <div className="eyebrow">
           {s.phase === "end"
             ? "Die Auflösung"
@@ -154,24 +180,31 @@ function Stage({ s }: { s: PublicView }) {
 }
 function Sound({ s }: { s: PublicView }) {
   const [enabled, toggle] = useState(false);
-  const [music] = useState(() => new Audio("/forest.mp3"));
+  const [music] = useState(() => new Audio());
   useEffect(() => {
+    const track =
+      s.rules.musicTheme === "Nebelklippen" ? "/moor.mp3" : "/forest.mp3";
+    if (!music.src.endsWith(track)) music.src = track;
     music.loop = true;
     music.volume = s.rules.music / 100;
     if (enabled && !s.paused && s.rules.music)
       void music.play().catch(() => toggle(false));
     else music.pause();
     return () => music.pause();
-  }, [enabled, music, s.paused, s.rules.music]);
+  }, [enabled, music, s.paused, s.rules.music, s.rules.musicTheme]);
   useEffect(() => {
     if (!enabled || s.paused) return;
     const synth = window.speechSynthesis;
     const cue =
-      s.phase === "dusk"
-        ? "howl"
-        : s.phase === "dawn" || s.phase === "end"
-          ? "bell"
-          : "";
+      s.phase === "verdict"
+        ? "storm"
+        : s.phase === "watch"
+          ? "wind"
+          : s.phase === "dusk"
+            ? "howl"
+            : s.phase === "dawn" || s.phase === "end"
+              ? "bell"
+              : "";
     const fx = cue ? new Audio("/" + cue + ".mp3") : undefined;
     if (fx && s.rules.fx) {
       fx.volume = s.rules.fx / 100;
@@ -193,11 +226,49 @@ function Sound({ s }: { s: PublicView }) {
         synth.speak(line);
       }
     }
-    if (synth && s.rules.speech && s.phase !== "lobby") {
-      synth.addEventListener("voiceschanged", speak);
-      speak();
+    let stopped = false,
+      voiceTrack: HTMLAudioElement | undefined,
+      objectUrl: string | undefined;
+    const fallback = () => {
+      if (!stopped && synth) {
+        synth.addEventListener("voiceschanged", speak);
+        speak();
+      }
+    };
+    async function narrate() {
+      if (!s.rules.speech || s.phase === "lobby" || s.rules.director) return;
+      const file = await recording(s.phase, s.night).catch(() => undefined);
+      if (stopped) return;
+      const ending =
+        s.winner === "Das Dorf"
+          ? "village"
+          : s.winner === "Das Rudel"
+            ? "pack"
+            : s.winner === "Der Narr"
+              ? "fool"
+              : undefined;
+      const variant =
+        s.night > 0 &&
+        s.night % 2 === 0 &&
+        ["talk", "dawn", "dusk", "vote", "hunt"].includes(s.phase);
+      const clip =
+        s.phase === "end"
+          ? ending
+          : s.message.startsWith("Amnestie") ||
+              s.message.startsWith("Nach dem letzten Schuss")
+            ? undefined
+            : s.phase + (variant ? "2" : "");
+      if (!file && !clip) return fallback();
+      if (file) objectUrl = URL.createObjectURL(file);
+      voiceTrack = new Audio(objectUrl ?? "/voice-" + clip + ".mp3");
+      voiceTrack.volume = s.rules.speech / 100;
+      await voiceTrack.play().catch(fallback);
     }
+    void narrate();
     return () => {
+      stopped = true;
+      voiceTrack?.pause();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
       synth?.removeEventListener("voiceschanged", speak);
       synth?.cancel();
       fx?.pause();
@@ -251,13 +322,15 @@ export function Host({
   s,
   addresses,
   history,
+  profiles,
+  director,
+  storageError,
   send,
 }: {
   s: PublicView;
-  addresses: string[];
-  history: RecordView[];
+
   send: (r: Command) => void;
-}) {
+} & AdminView) {
   const [menu, home] = useState(s.phase === "lobby" && s.people.length === 0),
     [settings, open] = useState(false),
     [log, archive] = useState(false),
@@ -282,6 +355,11 @@ export function Host({
           {(!menu || !lobby) && display}
         </div>
       </header>
+      {storageError && (
+        <p className="notice">
+          Lokale Daten konnten nicht gelesen oder gespeichert werden.
+        </p>
+      )}
       {menu && lobby ? (
         <section className="intro">
           <div className="eyebrow">
@@ -319,27 +397,16 @@ export function Host({
             </button>
           </div>
           {log && (
-            <section className="panel">
-              {!history.length
-                ? "Noch keine abgeschlossenen Runden."
-                : history.map((h, i) => (
-                    <details key={i}>
-                      <summary>
-                        {new Date(h.date).toLocaleDateString("de-DE")} ·{" "}
-                        {h.winner} · {h.players} Personen
-                      </summary>
-                      <p>{h.nights} Nächte</p>
-                      {h.awards.map((a) => (
-                        <p key={a}>{a}</p>
-                      ))}
-                    </details>
-                  ))}
-            </section>
+            <Archive
+              history={history}
+              close={() => archive(false)}
+              clear={() => send({ cmd: "clearHistory" })}
+            />
           )}
         </section>
       ) : lobby ? (
         <>
-          <div className="eyebrow">Private Steuerung</div>
+          <div className="eyebrow">Private Steuerung · 1.0.0</div>
           <div className="row">
             <h1>Lobby</h1>
             <button onClick={() => open(true)}>
@@ -369,13 +436,18 @@ export function Host({
                   {s.paused ? <Play /> : <Pause />}
                   {s.paused ? "Fortsetzen" : "Pause"}
                 </button>
-                <button
-                  className="primary"
-                  disabled={s.paused}
-                  onClick={() => control("next")}
-                >
-                  <SkipForward /> Nächste Phase
+                <button onClick={() => send({ cmd: "extend", turn: s.turn })}>
+                  +30 Sekunden
                 </button>
+                {!s.rules.director && (
+                  <button
+                    className="primary"
+                    disabled={s.paused}
+                    onClick={() => control("next")}
+                  >
+                    <SkipForward /> Nächste Phase
+                  </button>
+                )}
                 {ending ? (
                   <>
                     <button
@@ -396,12 +468,18 @@ export function Host({
               </>
             )}
           </nav>
-          <Stage s={s} />
+          {director ? (
+            <Director view={director} s={s} send={send} />
+          ) : (
+            <Stage s={s} />
+          )}
         </>
       )}
       {settings && lobby && (
         <Settings
           rules={s.rules}
+          profiles={profiles}
+          send={send}
           close={() => open(false)}
           save={(rules) => {
             send({ cmd: "configure", rules });

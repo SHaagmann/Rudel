@@ -30,7 +30,9 @@ type Props = {
   join: (r: { name: string; avatar: number }) => void;
   act: (a: Action) => void;
 };
-const labels: Record<Choice, string> = {
+export const labels: Record<Choice, string> = {
+  mark: "Rabenstimme vergeben",
+  consult: "Geist befragen",
   bite: "Opfer wählen",
   convert: "Verwandlung versuchen",
   inspect: "Gesinnung prüfen",
@@ -51,6 +53,9 @@ function Join({ s, join }: Pick<Props, "s" | "join">) {
       <h2>Runde läuft</h2>
       <p>Du kannst bei der nächsten Runde mitspielen.</p>
       <p>{phases[s.phase]}</p>
+      <a className="spectate" href="/screen">
+        Als Zuschauer zum Dorfplatz
+      </a>
     </>
   ) : (
     <form
@@ -94,10 +99,19 @@ function Join({ s, join }: Pick<Props, "s" | "join">) {
         Dorf beitreten <ChevronRight />
       </button>
       <small>{s.people.length} von 20 Plätzen belegt</small>
+      <a className="spectate" href="/screen">
+        Nur zuschauen
+      </a>
+      {s.rules.director && (
+        <small>
+          Manuelle Spielleitung aktiv. Die Spielleitung sieht Rollen und
+          Nachtaktionen. Geheime Einzelstimmen bleiben verborgen.
+        </small>
+      )}
     </form>
   );
 }
-function Actions({
+export function Actions({
   s,
   me,
   act,
@@ -164,12 +178,14 @@ function Actions({
       >
         Auswahl bestätigen
       </button>
-      <button
-        disabled={s.paused}
-        onClick={() => act({ turn: s.turn, kind: "skip", ids: [] })}
-      >
-        Enthalten
-      </button>
+      {me.options.some((o) => o.kind === "skip") && (
+        <button
+          disabled={s.paused}
+          onClick={() => act({ turn: s.turn, kind: "skip", ids: [] })}
+        >
+          Enthalten
+        </button>
+      )}
     </div>
   );
 }
@@ -206,6 +222,11 @@ export function Player({ s, me, join, act }: Props) {
           </button>
         )}
       </header>
+      {s.announcement && (
+        <p role="status" className="notice">
+          {s.announcement}
+        </p>
+      )}
       {!me || !self ? (
         <Join s={s} join={join} />
       ) : (
@@ -220,6 +241,12 @@ export function Player({ s, me, join, act }: Props) {
             <section className="panel center">
               <div className="eyebrow">Im Dorf · {s.people.length} / 20</div>
               <h2>Du bist dabei!</h2>
+              {s.rules.director && (
+                <strong>
+                  Manuelle Spielleitung aktiv. Die Spielleitung kennt Rollen und
+                  Nachtaktionen.
+                </strong>
+              )}
               <p>
                 Warte auf den Start. Halte deine Rolle vor den anderen geheim.
               </p>

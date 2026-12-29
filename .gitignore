@@ -5,3 +5,4 @@ release/
 .playwright/
 .history/
 rudel-history.json
+rudel-history.json.*

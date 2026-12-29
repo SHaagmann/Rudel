@@ -8,13 +8,25 @@ export function shuffle<T>(input: T[], random: () => number) {
   }
   return result;
 }
+export function wolfCount(r: Rules, n: number) {
+  return (
+    r.wolves ||
+    (r.mode === "Expertenmodus"
+      ? Math.round(n / 5)
+      : n < 10
+        ? 1
+        : n < 18
+          ? 2
+          : 3)
+  );
+}
 export function deck(r: Rules, n: number, random: () => number): Role[] {
   if (n < 5 || n > 20) throw Error("SPIELERZAHL");
-  const count = r.wolves || Math.round(n / 5);
+  const count = wolfCount(r, n);
   if (count * 2 >= n) throw Error("ZU_VIELE_WÖLFE");
   let selected = r.extra;
   if (r.mode === "Expertenmodus")
-    selected = extras.slice(0, Math.min(7, n - 4));
+    selected = extras.slice(0, Math.min(extras.length, n - 4));
   if (r.mode === "Chaos")
     selected = shuffle([...extras], random).slice(
       0,

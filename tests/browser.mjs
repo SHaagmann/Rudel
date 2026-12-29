@@ -1,4 +1,4 @@
-import { chromium } from "playwright-core";
+import { chromium, webkit, devices } from "playwright-core";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { strict as assert } from "node:assert";
@@ -11,7 +11,7 @@ const server = spawn(process.execPath, [resolve("dist/server.cjs")], {
   env: { ...process.env, PORT: "0" },
   stdio: ["ignore", "pipe", "inherit"],
 });
-let browser;
+let browser, phone, androidBrowser;
 try {
   const output = await Promise.race([
     once(server.stdout, "data").then(([buf]) => buf.toString()),
@@ -21,14 +21,29 @@ try {
   ]);
   const url = output.match(/http:\/\/127\.0\.0\.1:\d+\/host#\w+/)[0],
     base = new URL(url).origin;
-  browser = await chromium.launch({
-    channel: process.env.CHANNEL || "chrome",
-    headless: true,
-  });
+  const apple = process.env.CHANNEL === "webkit";
+  browser = apple
+    ? await webkit.launch()
+    : await chromium.launch({
+        channel: process.env.CHANNEL || "chrome",
+        headless: true,
+      });
   const failures = [];
   let joinUrl = base;
   async function page(path, w = 1366, h = 830) {
-    const p = await browser.newPage({ viewport: { width: w, height: h } });
+    const mobile = w < 600;
+    const p =
+      mobile && androidBrowser
+        ? androidBrowser
+        : await browser.newPage({
+            ...(mobile
+              ? apple
+                ? devices["iPhone 13"]
+                : devices["Pixel 5"]
+              : {}),
+            viewport: { width: w, height: h },
+          });
+    if (mobile && androidBrowser) androidBrowser = undefined;
     p.setDefaultTimeout(7500);
     p.on("pageerror", (err) => failures.push(err.message));
     p.on("request", (r) => {
@@ -78,6 +93,15 @@ try {
   console.log(
     joinUrl === base ? "Loopback-Test" : "Test über die LAN-Adresse der Lobby",
   );
+  if (process.env.RUDEL_WEBVIEW_PORT) {
+    phone = await chromium.connectOverCDP(
+      "http://127.0.0.1:" + Number(process.env.RUDEL_WEBVIEW_PORT),
+      { timeout: 10000 },
+    );
+    androidBrowser = phone.contexts()[0].pages()[0];
+    assert.ok(androidBrowser);
+    console.log("Android-WebView verbunden");
+  }
   const players = [];
   for (const name of ["Iris", "Jana", "Leo", "Mara", "Piet"]) {
     const p = await page(joinUrl, 375, 780);
@@ -114,6 +138,7 @@ try {
   await screen.getByText("Die Nacht bricht an", { exact: true }).waitFor();
   const next = () => click(host, "Nächste Phase");
   await next();
+  await seer.getByText("Nachtwache", { exact: true }).waitFor();
   await seer.reload();
   await click(seer, "Geheime Karte öffnen");
   assert.equal(await seer.locator("h2").innerText(), "Seher");
@@ -129,6 +154,7 @@ try {
   await vote(seer, wolf);
   await seer.getByText(/gehört zum Rudel/).waitFor();
   await next();
+  await wolf.getByText("Das Rudel erwacht", { exact: true }).waitFor();
   await click(wolf, "Geheime Karte öffnen");
   await vote(wolf, others[0]);
   await next();
@@ -149,6 +175,7 @@ try {
     "Browserlauf bestanden · fünf Sitzungen, Reconnect, Dorfsieg und Revanche",
   );
 } finally {
+  await phone?.close();
   await browser?.close();
   if (server.exitCode === null && server.signalCode === null) {
     const exited = once(server, "exit");

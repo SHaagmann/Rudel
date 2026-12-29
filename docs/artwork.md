@@ -16,3 +16,18 @@ Square full bleed game asset sprite sheet with exactly 4 columns by 4 rows, sixt
 
 ## Ton
 Die drei lokalen MP3-Dateien wurden mit Sound für Rudel erzeugt. Das Instrumentalstück erhielt kurze Ein- und Ausblendungen.
+
+## Küste
+`assets/coast.png` · Integriertes Imagegen-Tool
+
+Stylized concept art, a 2048x1152 widescreen full-bleed atmospheric fantasy game background, original hand painted screenprint illustration with confident sharp silhouettes, dry brush texture, layers of hazy bluish deep teal and silver, honey amber golden sky. At the first morning sun looking across a tiny medieval northern european village perched on the rugged north coast with steep crooked roofs and pinprick golden lantern windows, church tower, distant headlands in rolling pale mist. In the RIGHT THIRD on a jutting dark rocky cliff a striking silhouette of a weathered timber windmill with four beautiful sweeping sails against luminous clouds, a flock of tiny ravens. Broad horizontal solar reflections glitter on the sea. Left third quiet dark blue layers of forest for future overlay, almost black at bottom, great sense of atmospheric depth. Moody, gorgeous and mysterious. No text, no frame, no UI, no lettering or watermarks.
+
+`assets/moor.mp3`, `assets/storm.mp3` und `assets/wind.mp3` wurden mit Sound für RUDEL erzeugt.
+
+## Rabe, Medium und Ritter
+`assets/legends.png` · Integriertes Imagegen-Tool
+
+A 3:1 wide horizontal sprite sheet 2064x688, exactly THREE equal square cells side by side, full bleed edge to edge, no border, no text or gaps. Three ORIGINAL detailed folktale role head and shoulders portraits for a dark medieval forest game. Dramatic hand printed gouache and woodcut texture, midnight petrol teal shadows, warm golden moon directly behind each head with dark twisted tree branches at the edges. Each head centered exactly in its own third with ample margins. LEFT third: large majestic blue black raven in profile, bright amber eye. MIDDLE: middle-aged silver-haired female spirit medium in a deep dark green cloak, closed eyes and a glowing candle with pale ghostly smoke. RIGHT: imposing medieval knight in an engraved silver closed visor helmet and red cape, angled three quarter view, no shield. No extra panels, no letters, no watermark.
+
+## Spielleitung
+Die 20 deutschen Ansagen unter `assets/voice-*.mp3` wurden mit einer für RUDEL erstellten fiktiven Sound-Stimme eingesprochen, geschnitten und als MP3 exportiert. Es werden keine Spielernamen an den Dienst übertragen.

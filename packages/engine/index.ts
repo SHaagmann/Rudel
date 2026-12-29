@@ -1,5 +1,7 @@
 import {
-  events,
+  roles,
+  type DirectorView,
+  type RecordView,
   isWolf,
   preset,
   type Action,
@@ -25,6 +27,11 @@ type Player = {
   hits: number;
   suspicions: number;
   attacks: number;
+  table: boolean;
+  accused: number;
+  escaped: number;
+  saves: number;
+  correct: number;
 };
 function leaders(ids: string[]) {
   const counts = new Map<string, number>();
@@ -50,6 +57,11 @@ export class Game {
   event?: EventName;
   awards: string[] = [];
   winner?: string;
+  announcement?: string;
+  mvp?: string;
+  startedAt = 0;
+  private mark?: string;
+  private armourBroken = false;
   private actions = new Map<string, Action>();
   private lovers: string[] = [];
   private protectedId?: string;
@@ -74,7 +86,8 @@ export class Game {
   private name(id: string) {
     return this.find(id).name;
   }
-  join(id: string, name: string, avatar: number) {
+  join(id: string, name: string, avatar: number, table = false) {
+    if (table && !this.rules.director) throw Error("VERBOTEN");
     if (this.phase !== "lobby" || this.players.length >= 20)
       throw Error("LOBBY_ZU");
     if (
@@ -94,6 +107,11 @@ export class Game {
       hits: 0,
       suspicions: 0,
       attacks: 0,
+      table,
+      accused: 0,
+      escaped: 0,
+      saves: 0,
+      correct: 0,
     });
   }
   reset() {
@@ -104,19 +122,49 @@ export class Game {
       rules: this.rules,
     });
     for (const p of group) {
-      this.join(p.id, p.name, p.avatar);
+      this.join(p.id, p.name, p.avatar, p.table);
       this.find(p.id).online = p.online;
     }
   }
-  start(now: number) {
+  start(now: number, cards?: { id: string; role: Role }[]) {
     if (this.phase !== "lobby") throw Error("PHASE");
-    const roles = deck(this.rules, this.players.length, this.random);
-    this.players.forEach((p, i) => (p.role = roles[i]));
+    if (!this.rules.director && this.players.some((p) => p.table))
+      throw Error("TISCH");
+    let dealt: Role[];
+    if (cards) {
+      if (!this.rules.director) throw Error("VERBOTEN");
+      const byId = new Map(cards.map((c) => [c.id, c.role]));
+      if (
+        cards.length !== this.players.length ||
+        this.players.some((p) => !byId.has(p.id))
+      )
+        throw Error("KARTEN");
+      dealt = this.players.map((p) => byId.get(p.id)!);
+      const wolves = dealt.filter(isWolf).length;
+      // Public configuration must not retain the order of the assigned seats.
+      const extra = dealt
+        .filter((r) => r !== "wolf" && r !== "villager")
+        .sort();
+      if (!wolves || new Set(extra).size !== extra.length)
+        throw Error("KARTEN");
+      const custom = {
+        ...this.rules,
+        mode: "Eigene Regeln" as const,
+        wolves,
+        extra,
+      };
+      deck(custom, dealt.length, this.random);
+      this.rules = custom;
+    } else dealt = deck(this.rules, this.players.length, this.random);
+    this.players.forEach((p, i) => (p.role = dealt[i]));
+    this.startedAt = now;
     this.enter(
       "cards",
       now,
       60,
-      "Lest eure geheimen Rollen und bestätigt auf dem Handy.",
+      this.rules.director
+        ? "Die Spielleitung verteilt die Rollen. Bewahrt euer Geheimnis."
+        : "Lest eure geheimen Rollen und bestätigt auf dem Handy.",
     );
   }
   left(now: number) {
@@ -137,6 +185,7 @@ export class Game {
     if (
       this.paused ||
       this.rules.manual ||
+      this.rules.director ||
       this.phase === "lobby" ||
       this.phase === "end"
     )
@@ -151,6 +200,7 @@ export class Game {
     return false;
   }
   private enter(phase: Phase, now: number, seconds: number, message: string) {
+    this.announcement = undefined;
     this.turn++;
     this.phase = phase;
     this.deadline = now + seconds * 1000;
@@ -175,6 +225,12 @@ export class Game {
           if (p.role === "cupid") add("pair", all, 2);
           break;
         case "watch":
+          if (p.role === "raven") add("mark", others);
+          if (p.role === "medium")
+            add(
+              "consult",
+              this.players.filter((x) => !x.alive).map((x) => x.id),
+            );
           if (p.role === "seer") add("inspect", others);
           if (p.role === "guard") add("protect", all);
           break;
@@ -211,7 +267,12 @@ export class Game {
   }
   act(id: string, a: Action, now: number) {
     const p = this.find(id);
-    if (!p || a.turn !== this.turn || this.paused || !this.left(now))
+    if (
+      !p ||
+      a.turn !== this.turn ||
+      this.paused ||
+      (!this.rules.director && !this.left(now))
+    )
       throw Error("ABGELAUFEN");
     const opt = this.options(p).find((o) => o.kind === a.kind);
     if (
@@ -222,6 +283,21 @@ export class Game {
     )
       throw Error("UNGÜLTIGE_AKTION");
     this.actions.set(p.id, a);
+    if (a.kind === "consult") {
+      const target = this.find(a.ids[0]);
+      p.notes.push(
+        "Nacht " +
+          this.night +
+          " · " +
+          target.name +
+          " war " +
+          roles[target.role][0] +
+          ".",
+      );
+      this.secrets.push(
+        "Nacht " + this.night + " · Medium befragt " + target.name,
+      );
+    }
     if (a.kind === "inspect") {
       const hit = isWolf(this.find(a.ids[0]).role);
       if (hit) p.hits++;
@@ -232,7 +308,13 @@ export class Game {
           this.name(a.ids[0]) +
           (hit ? " gehört zum Rudel." : " gehört nicht zum Rudel."),
       );
-      this.secrets.push("Seher prüft " + this.name(a.ids[0]));
+      this.secrets.push(
+        "Nacht " +
+          this.night +
+          " · Seher prüft " +
+          this.name(a.ids[0]) +
+          (hit ? " (Rudel)" : " (kein Wolf)"),
+      );
     }
   }
   personal(id: string): PrivateView {
@@ -274,6 +356,25 @@ export class Game {
           : a.ids.map((id) => this.name(id)).join(" & ") || "Bereit"),
     };
   }
+  directorView(): DirectorView | undefined {
+    if (!this.rules.director || this.phase === "lobby" || this.phase === "end")
+      return;
+    const secretVote =
+      ["vote", "runoff"].includes(this.phase) &&
+      (!this.rules.open || this.event === "Geheime Wahl");
+    return {
+      members: this.players.map(({ id }) => {
+        const view = this.personal(id);
+        if (secretVote && view.sent) return { ...view, sent: "Bestätigt" };
+        return { ...view, kind: this.actions.get(id)?.kind };
+      }),
+      lovers: [...this.lovers],
+      spent: [...this.used],
+      victim: this.victim,
+      protected: this.protectedId,
+      mark: this.mark,
+    };
+  }
   publicView(now: number, join: string): PublicView {
     const {
       phase,
@@ -301,16 +402,21 @@ export class Game {
       event,
       tally,
       join,
+      announcement: this.announcement,
+      mvp: this.mvp,
       left: this.left(now),
-      people: this.players.map(({ id, name, avatar, online, alive, role }) => ({
-        id,
-        name,
-        avatar,
-        online,
-        alive,
-        ready: phase === "cards" && this.actions.has(id),
-        ...(phase === "end" || (rules.reveal && !alive) ? { role } : {}),
-      })),
+      people: this.players.map(
+        ({ id, name, avatar, online, alive, role, table }) => ({
+          table,
+          id,
+          name,
+          avatar,
+          online,
+          alive,
+          ready: phase === "cards" && this.actions.has(id),
+          ...(phase === "end" || (rules.reveal && !alive) ? { role } : {}),
+        }),
+      ),
     };
   }
   private target(kind: Choice) {
@@ -318,11 +424,14 @@ export class Game {
   }
   private beginNight(now: number) {
     this.night++;
+    this.mark = undefined;
     this.tally = [];
     this.candidates = [];
     this.protectedId = this.victim = this.converted = undefined;
     this.event = this.rules.random
-      ? events[Math.floor(this.random() * events.length)]
+      ? this.rules.eventPool[
+          Math.floor(this.random() * this.rules.eventPool.length)
+        ]
       : undefined;
     if (this.event)
       this.history.push("Nacht " + this.night + " · " + this.event);
@@ -341,16 +450,31 @@ export class Game {
     const id = top[0];
     if (this.rules.peace && this.night === 1) return;
     if (this.protectedId === id && this.event !== "Blutmond") {
-      this.secrets.push("Schutz für " + this.name(id));
+      this.players.find((p) => p.role === "guard")!.saves++;
+      this.secrets.push(
+        "Nacht " + this.night + " · Schutz für " + this.name(id),
+      );
+      return;
+    }
+    if (this.find(id).role === "knight" && !this.armourBroken) {
+      this.armourBroken = true;
+      this.find(id).notes.push(
+        "Deine Rüstung hat den Angriff abgewehrt und ist zerbrochen.",
+      );
+      this.secrets.push(
+        "Nacht " + this.night + " · Rüstung rettet " + this.name(id),
+      );
       return;
     }
     if (this.target("convert") === id && this.find(id).role === "villager") {
       this.converted = id;
       this.used.add("convert");
     } else this.victim = id;
-    for (const [actor, a] of this.actions)
-      if (a.ids[0] === id) this.find(actor).attacks++;
+    this.hunters = [...this.actions]
+      .filter(([, a]) => a.ids[0] === id)
+      .map(([actor]) => actor);
   }
+  private hunters: string[] = [];
   private eliminate(ids: string[]) {
     const lost: string[] = [];
     for (const id of ids) {
@@ -386,18 +510,25 @@ export class Game {
     const poison = this.target("poison"),
       heal = this.target("heal");
     if (heal) {
+      this.players.find((p) => p.role === "witch")!.saves++;
       this.used.add("heal");
-      this.secrets.push("Geheilt · " + this.name(heal));
+      this.secrets.push(
+        "Nacht " + this.night + " · Geheilt · " + this.name(heal),
+      );
     }
+    if (!heal && (this.victim || this.converted))
+      for (const id of this.hunters) this.find(id).attacks++;
     if (poison) {
       this.used.add("poison");
-      this.secrets.push("Vergiftet · " + this.name(poison));
+      this.secrets.push(
+        "Nacht " + this.night + " · Vergiftet · " + this.name(poison),
+      );
     }
     if (this.converted) {
       const p = this.find(this.converted);
       p.role = "wolf";
       p.notes.push("Du wurdest verwandelt. Du spielst jetzt für das Rudel.");
-      this.secrets.push("Verwandelt · " + p.name);
+      this.secrets.push("Nacht " + this.night + " · Verwandelt · " + p.name);
     }
     const dead = this.eliminate(
       [heal ? undefined : this.victim, poison].filter((x): x is string => !!x),
@@ -413,11 +544,20 @@ export class Game {
   }
   private resolveVote(now: number) {
     const votes = [...this.actions].filter(([, a]) => a.kind === "vote");
-    const { ranked, top } = leaders(votes.map(([, a]) => a.ids[0]));
+    const ballots = votes.map(([, a]) => a.ids[0]);
+    const marked =
+      this.phase === "vote" && this.mark && this.find(this.mark).alive
+        ? this.mark
+        : undefined;
+    if (marked) ballots.push(marked);
+    const { ranked, top } = leaders(ballots);
     this.tally = ranked.map(([id, n]) => this.name(id) + " · " + n);
+    if (marked) this.tally.push("Rabenstimme für " + this.name(marked));
+    for (const [id, n] of ranked) this.find(id).accused += n;
     if (this.rules.open && this.event !== "Geheime Wahl") {
       for (const [id, a] of votes)
         if (!isWolf(this.find(a.ids[0]).role)) this.find(id).suspicions++;
+        else this.find(id).correct++;
       this.tally.push(
         ...votes.map(([id, a]) => this.name(id) + " → " + this.name(a.ids[0])),
       );
@@ -440,6 +580,8 @@ export class Game {
           ".",
       );
     }
+    for (const p of this.living)
+      if (isWolf(p.role) && !(top.length === 1 && top[0] === p.id)) p.escaped++;
     if (top.length !== 1)
       return this.announce(
         now,
@@ -468,29 +610,54 @@ export class Game {
     this.paused = false;
     this.event = undefined;
     this.history.push(...this.secrets);
-    for (const [key, title] of [
-      ["hits", "Bester Ermittler"],
-      ["attacks", "Meiste gemeinsame Jagdtreffer"],
-      ["suspicions", "Häufigste falsche Verdächtigungen bei offenen Wahlen"],
-    ] as const) {
-      const max = Math.max(...this.players.map((p) => p[key]));
-      if (max)
+    if (winner !== "Abgebrochen") {
+      const scores = this.players
+        .filter((p) => this.won(p.role))
+        .map((p) => ({
+          p,
+          points:
+            2 * p.hits +
+            2 * p.saves +
+            2 * p.attacks +
+            p.correct +
+            Number(p.alive),
+        }));
+      const best = Math.max(...scores.map((s) => s.points));
+      if (best > 0 || winner === "Der Narr")
+        this.mvp = scores
+          .filter((s) => s.points === best)
+          .map((s) => s.p.name)
+          .join(", ");
+      for (const [key, title] of [
+        ["hits", "Bester Ermittler"],
+        ["attacks", "Erfolgreichster Werwolf"],
+        ["escaped", "Größter Lügner · überstandene Wahlen als Wolf"],
+        ["accused", "Unschuldigster Verdächtiger · Stimmen gegen das Dorf"],
+        ["saves", "Lebensretter"],
+        ["suspicions", "Häufigste falsche Verdächtigungen bei offenen Wahlen"],
+      ] as const) {
+        const candidates = this.players.filter(
+          (p) => key !== "accused" || (!isWolf(p.role) && p.role !== "fool"),
+        );
+        const max = Math.max(...candidates.map((p) => p[key]));
+        if (max > 0)
+          this.awards.push(
+            title +
+              " · " +
+              candidates
+                .filter((p) => p[key] === max)
+                .map((p) => p.name)
+                .join(", ") +
+              " (" +
+              max +
+              ")",
+          );
+      }
+      if (this.living.length)
         this.awards.push(
-          title +
-            " · " +
-            this.players
-              .filter((p) => p[key] === max)
-              .map((p) => p.name)
-              .join(", ") +
-            " (" +
-            max +
-            ")",
+          "Überlebenskünstler · " + this.living.map((p) => p.name).join(", "),
         );
     }
-    if (this.living.length)
-      this.awards.push(
-        "Überlebt · " + this.living.map((p) => p.name).join(", "),
-      );
     this.enter(
       "end",
       now,
@@ -501,6 +668,33 @@ export class Game {
           ? "Niemand hat überlebt."
           : winner + " gewinnt!",
     );
+  }
+  private won(role: Role) {
+    return (
+      this.winner ===
+      (role === "fool" ? "Der Narr" : isWolf(role) ? "Das Rudel" : "Das Dorf")
+    );
+  }
+  record(now: number): RecordView {
+    if (this.phase !== "end" || !this.winner || this.winner === "Abgebrochen")
+      throw Error("PHASE");
+    return {
+      winner: this.winner,
+      date: new Date(now).toISOString(),
+      duration: Math.max(0, Math.round((now - this.startedAt) / 1000)),
+      players: this.players.length,
+      nights: this.night,
+      mode: this.rules.mode,
+      awards: [...this.awards],
+      log: [...this.history],
+      mvp: this.mvp,
+      roster: this.players.map(({ name, role, alive }) => ({
+        name,
+        role,
+        alive,
+        won: this.won(role),
+      })),
+    };
   }
   private continueAfterLoss(now: number) {
     if (this.hunter && this.living.length)
@@ -539,7 +733,9 @@ export class Game {
       "vote",
       now,
       this.rules.vote,
-      "Wählt auf eurem Handy, wer das Dorf verlassen muss.",
+      this.rules.director
+        ? "Wählt, wer das Dorf verlassen muss."
+        : "Wählt auf eurem Handy, wer das Dorf verlassen muss.",
     );
   }
   advance(now: number) {
@@ -569,6 +765,7 @@ export class Game {
         return this.watch(now);
       }
       case "watch":
+        this.mark = this.target("mark");
         this.protectedId = this.target("protect");
         return this.hunt(now);
       case "hunt":
@@ -608,7 +805,13 @@ export class Game {
     }
   }
   private watch(now: number) {
-    if (!this.has("seer") && !this.has("guard")) return this.hunt(now);
+    if (
+      !this.has("seer") &&
+      !this.has("guard") &&
+      !this.has("raven") &&
+      !this.has("medium")
+    )
+      return this.hunt(now);
     this.enter(
       "watch",
       now,

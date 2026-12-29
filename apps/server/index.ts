@@ -1,6 +1,6 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { networkInterfaces } from "node:os";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import Fastify from "fastify";
 import { Server } from "socket.io";
@@ -9,6 +9,8 @@ import {
   actionSchema,
   hostSchema,
   joinSchema,
+  rulesSchema,
+  type Profile,
   type ClientEvents,
   type ServerEvents,
   type RecordView,
@@ -42,6 +44,36 @@ export async function serve({
     sessions = new Map<string, string>(),
     active = new Map<string, string>();
   const addresses: string[] = [];
+  let profiles: Profile[] = [],
+    storageError = false;
+  const config = file + ".settings.json";
+  function persist(path: string, data: unknown) {
+    if (!file) return;
+    try {
+      writeFileSync(path + ".tmp", JSON.stringify(data));
+      renameSync(path + ".tmp", path);
+    } catch {
+      storageError = true;
+    }
+  }
+  function settings() {
+    persist(config, { rules: { ...game.rules, director: false }, profiles });
+  }
+  if (file && existsSync(config))
+    try {
+      const saved = JSON.parse(readFileSync(config, "utf8"));
+      const parsed = rulesSchema.parse(saved.rules);
+      game.rules = { ...parsed, director: false };
+      profiles = saved.profiles
+        .slice(0, 15)
+        .filter(
+          (p: Profile) =>
+            typeof p?.name === "string" &&
+            rulesSchema.safeParse(p.rules).success,
+        );
+    } catch {
+      storageError = true;
+    }
   let url = "",
     savedTurn = -1,
     history: RecordView[] = [];
@@ -56,7 +88,7 @@ export async function serve({
     if (!allowed(req.headers.host, req.ip)) return res.code(403).send();
     res.header(
       "Content-Security-Policy",
-      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+      "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
     );
     res.header("Referrer-Policy", "no-referrer");
   });
@@ -89,27 +121,20 @@ export async function serve({
     if (game.phase === "end" && savedTurn !== game.turn) {
       savedTurn = game.turn;
       if (game.winner !== "Abgebrochen") {
-        history = [
-          {
-            date: new Date().toISOString(),
-            winner: game.winner!,
-            nights: game.night,
-            players: game.players.length,
-            awards: game.awards,
-          },
-          ...history,
-        ].slice(0, 30);
-        if (file)
-          try {
-            writeFileSync(file, JSON.stringify(history));
-          } catch {
-            console.warn("Spielhistorie konnte nicht gespeichert werden.");
-          }
+        history = [game.record(Date.now()), ...history].slice(0, 30);
+        persist(file, history);
       }
     }
     io.emit("state", game.publicView(Date.now(), url));
     for (const s of io.sockets.sockets.values()) {
-      if (s.data.admin) s.emit("admin", { addresses, history });
+      if (s.data.admin)
+        s.emit("admin", {
+          addresses,
+          history,
+          profiles,
+          storageError,
+          director: game.directorView(),
+        });
       if (s.data.player) s.emit("personal", game.personal(s.data.player));
     }
   }
@@ -130,7 +155,7 @@ export async function serve({
       active.set(id, s.id);
       game.players.find((p) => p.id === id)!.online = true;
     }
-    if (auth.token) {
+    if (auth.token && !s.data.admin) {
       const id = sessions.get(auth.token);
       if (id) attach(id);
       else s.emit("revoked", "Die Sitzung ist abgelaufen.");
@@ -175,13 +200,55 @@ export async function serve({
           now = Date.now();
         if ("turn" in req && req.turn !== game.turn) throw Error("ABGELAUFEN");
         switch (req.cmd) {
+          case "clearHistory":
+            if (game.phase !== "lobby") throw Error("PHASE");
+            history = [];
+            persist(file, history);
+            break;
+          case "savePreset":
+          case "deletePreset": {
+            if (game.phase !== "lobby") throw Error("PHASE");
+            const others = profiles.filter(
+              (p) => p.name.toLowerCase() !== req.name.toLowerCase(),
+            );
+            if (req.cmd === "savePreset") {
+              if (others.length >= 15) throw Error("VORLAGEN");
+              others.unshift({ name: req.name, rules: req.rules });
+            }
+            profiles = others;
+            settings();
+            break;
+          }
+          case "seat":
+            game.join(randomUUID(), req.name, req.avatar, true);
+            break;
+          case "deal":
+            game.start(now, req.cards);
+            break;
+          case "play":
+            if (!game.rules.director) throw Error("VERBOTEN");
+            game.act(req.id, req.action, now);
+            break;
+          case "announce":
+            if (!game.directorView()) throw Error("VERBOTEN");
+            game.announcement = req.text;
+            break;
+          case "extend":
+            if (game.phase === "lobby" || game.phase === "end")
+              throw Error("PHASE");
+            if (game.paused) game.remaining += 30000;
+            else game.deadline = Math.max(game.deadline, now) + 30000;
+            break;
           case "address":
             if (!addresses.includes(req.url)) throw Error("EINGABE");
             url = req.url;
             break;
           case "configure":
             if (game.phase !== "lobby") throw Error("PHASE");
+            if (!req.rules.director && game.players.some((p) => p.table))
+              throw Error("TISCH");
             game.rules = req.rules;
+            settings();
             break;
           case "kick":
             if (game.phase !== "lobby") throw Error("PHASE");
@@ -215,7 +282,16 @@ export async function serve({
       const id = s.data.player;
       if (id && active.get(id) === s.id) {
         active.delete(id);
-        game.players.find((p) => p.id === id)!.online = false;
+        const player = game.players.find((p) => p.id === id)!;
+        player.online = false;
+        if (
+          game.rules.autoPause &&
+          !game.paused &&
+          game.phase !== "lobby" &&
+          game.phase !== "end" &&
+          (player.alive || game.personal(id).options.length)
+        )
+          game.pause(Date.now(), true);
         update();
       }
     });

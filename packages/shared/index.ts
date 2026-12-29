@@ -36,6 +36,18 @@ export const roles = {
     "Narr",
     "Gewinne allein, wenn dich das Dorf hinauswählt. Sonst verlierst du.",
   ],
+  raven: [
+    "Rabe",
+    "Markiere nachts eine andere Person. Sie erhält bei der ersten Wahl am nächsten Tag eine zusätzliche Stimme.",
+  ],
+  medium: [
+    "Medium",
+    "Erfahre nachts die Rolle einer ausgeschiedenen Person. Nur du siehst die Antwort.",
+  ],
+  knight: [
+    "Ritter",
+    "Deine Rüstung wehrt den ersten ungeschützten Rudelangriff ab. Gegen Gift schützt sie nicht.",
+  ],
 } as const;
 export type Role = keyof typeof roles;
 export const extras = [
@@ -46,6 +58,9 @@ export const extras = [
   "cupid",
   "alpha",
   "fool",
+  "raven",
+  "medium",
+  "knight",
 ] as const;
 export type Extra = (typeof extras)[number];
 export const isWolf = (role: Role) => role === "wolf" || role === "alpha";
@@ -69,12 +84,21 @@ export const rulesSchema = z.strictObject({
   wolves: z.number().int().min(0).max(9),
   extra: z
     .array(z.enum(extras))
-    .max(7)
+    .max(extras.length)
     .refine((a) => new Set(a).size === a.length),
   discussion: z.number().int().min(30).max(300),
   vote: z.number().int().min(15).max(90),
   night: z.number().int().min(10).max(120),
   manual: z.boolean(),
+  director: z.boolean(),
+  autoPause: z.boolean(),
+  theme: z.enum(["Wolfswald", "Nebelklippen"]),
+  musicTheme: z.enum(["Wolfswald", "Nebelklippen"]),
+  eventPool: z
+    .array(z.enum(events))
+    .min(1)
+    .max(events.length)
+    .refine((a) => a.length === new Set(a).size),
   reveal: z.boolean(),
   open: z.boolean(),
   runoff: z.boolean(),
@@ -98,6 +122,11 @@ export function preset(mode: Rules["mode"] = "Klassisch"): Rules {
     vote: fast ? 15 : 30,
     night: fast ? 15 : 30,
     manual: false,
+    director: false,
+    autoPause: false,
+    theme: "Wolfswald",
+    musicTheme: "Wolfswald",
+    eventPool: [...events],
     reveal: false,
     open: false,
     runoff: true,
@@ -150,6 +179,8 @@ const target = z.string().max(64);
 export const choice = z.enum([
   "ready",
   "protect",
+  "mark",
+  "consult",
   "inspect",
   "pair",
   "bite",
@@ -183,6 +214,37 @@ export const joinSchema = z.strictObject({
     .max(avatars.length - 1),
 });
 export const hostSchema = z.discriminatedUnion("cmd", [
+  z.strictObject({ cmd: z.literal("seat"), ...joinSchema.shape }),
+  z.strictObject({ cmd: z.literal("play"), id: target, action: actionSchema }),
+  z.strictObject({
+    cmd: z.literal("deal"),
+    turn: z.number().int(),
+    cards: z
+      .array(
+        z.strictObject({
+          id: target,
+          role: z.enum(Object.keys(roles) as [Role, ...Role[]]),
+        }),
+      )
+      .min(5)
+      .max(20),
+  }),
+  z.strictObject({
+    cmd: z.literal("announce"),
+    turn: z.number().int(),
+    text: z.string().trim().max(160),
+  }),
+  z.strictObject({ cmd: z.literal("extend"), turn: z.number().int() }),
+  z.strictObject({ cmd: z.literal("clearHistory") }),
+  z.strictObject({
+    cmd: z.literal("savePreset"),
+    name: z.string().trim().min(1).max(36),
+    rules: rulesSchema,
+  }),
+  z.strictObject({
+    cmd: z.literal("deletePreset"),
+    name: z.string().trim().min(1).max(36),
+  }),
   z.strictObject({
     cmd: z.enum(["start", "pause", "resume", "next", "stop", "reset"]),
     turn: z.number().int(),
@@ -198,6 +260,7 @@ export type Person = {
   avatar: number;
   alive: boolean;
   online: boolean;
+  table?: boolean;
   ready: boolean;
   role?: Role;
 };
@@ -211,6 +274,8 @@ export type PrivateView = {
   sent?: string;
 };
 export type PublicView = {
+  announcement?: string;
+  mvp?: string;
   phase: Phase;
   turn: number;
   night: number;
@@ -227,11 +292,32 @@ export type PublicView = {
   tally: string[];
 };
 export type RecordView = {
+  mode?: Rules["mode"];
+  mvp?: string;
+  duration?: number;
+  log?: string[];
+  roster?: { name: string; role: Role; alive: boolean; won: boolean }[];
   date: string;
   winner: string;
   nights: number;
   players: number;
   awards: string[];
+};
+export type DirectorView = {
+  members: (PrivateView & { kind?: Choice })[];
+  lovers: string[];
+  spent: Choice[];
+  victim?: string;
+  protected?: string;
+  mark?: string;
+};
+export type Profile = { name: string; rules: Rules };
+export type AdminView = {
+  addresses: string[];
+  history: RecordView[];
+  profiles: Profile[];
+  director?: DirectorView;
+  storageError?: boolean;
 };
 export type Reply = { error?: string; token?: string };
 export type Ack = (result: Reply) => void;
@@ -243,6 +329,6 @@ export interface ClientEvents {
 export interface ServerEvents {
   state: (state: PublicView) => void;
   personal: (state: PrivateView) => void;
-  admin: (data: { addresses: string[]; history: RecordView[] }) => void;
+  admin: (data: AdminView) => void;
   revoked: (reason: string) => void;
 }

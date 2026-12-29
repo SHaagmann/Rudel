@@ -11,7 +11,7 @@ import type {
   PublicView,
   PrivateView,
   Reply,
-  RecordView,
+  AdminView,
 } from "../packages/shared";
 import { Host, Screen } from "./host-ui";
 import { Player } from "./player-ui";
@@ -31,6 +31,11 @@ const socket: Socket<ServerEvents, ClientEvents> = io({
   auth: (cb) => cb(auth()),
 });
 const errors: Record<string, string> = {
+  TISCH:
+    "Entferne zuerst alle Plätze ohne Handy oder bleibe in der Spielleitung.",
+  KARTEN:
+    "Verteile mindestens einen Wolf und jede Sonderrolle höchstens einmal. Prüfe die Spielerliste.",
+  VORLAGEN: "Maximal 15 Vorlagen. Lösche zuerst eine Vorlage.",
   VERBOTEN: "Dafür fehlt dir die Berechtigung.",
   NAME_BELEGT: "Dieser Name ist schon vergeben.",
   LOBBY_ZU: "Die Lobby ist voll oder bereits geschlossen.",
@@ -48,7 +53,7 @@ function App() {
     [me, personal] = useState<PrivateView>(),
     [online, connected] = useState(false),
     [error, warn] = useState(""),
-    [admin, grant] = useState<{ addresses: string[]; history: RecordView[] }>();
+    [admin, grant] = useState<AdminView>();
   useEffect(() => {
     socket
       .on("connect", () => connected(true))
@@ -83,7 +88,11 @@ function App() {
   const day =
     s && ["talk", "vote", "runoff", "dawn", "verdict"].includes(s.phase);
   return (
-    <div className={day ? "day" : ""}>
+    <div
+      className={
+        (day ? "day " : "") + (s?.rules.theme === "Nebelklippen" ? "coast" : "")
+      }
+    >
       <div className="scene" />
       <div className="mist" />
       {error && (

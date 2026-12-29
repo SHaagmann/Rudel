@@ -1,6 +1,9 @@
 import { it, expect, afterEach, beforeEach } from "vitest";
 import { io, type Socket } from "socket.io-client";
 import { serve } from "../apps/server";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join as pathJoin } from "node:path";
 import {
   preset,
   type PublicView,
@@ -8,6 +11,8 @@ import {
   type Reply,
   type Ack,
   type ServerEvents,
+  type AdminView,
+  type Command,
   type ClientEvents,
 } from "../packages/shared";
 
@@ -33,11 +38,15 @@ async function connect(auth = {}) {
     s: undefined as unknown as PublicView,
     personal: undefined as PrivateView | undefined,
     admin: false,
+    panel: undefined as AdminView | undefined,
     revoked: false,
   };
   socket.on("state", (s) => (state.s = s));
   socket.on("personal", (p) => (state.personal = p));
-  socket.on("admin", () => (state.admin = true));
+  socket.on("admin", (view) => {
+    state.panel = view;
+    state.admin = true;
+  });
   socket.on("revoked", () => (state.revoked = true));
   await new Promise<void>((ok, fail) => {
     socket.once("state", () => ok());
@@ -168,4 +177,104 @@ it("liefert keine Serverdateien und akzeptiert keine fremde Origin", async () =>
       })
     ).status,
   ).toBe(403);
+});
+it("liefert die Spielleitung nur dem authentifizierten PC und pausiert bei Verlust", async () => {
+  const { host, screen, players } = await group();
+  const control = (req: Command) =>
+    call((done) => host.socket.emit("control", req, done));
+  const rules = { ...preset(), director: true, autoPause: true };
+  await control({ cmd: "configure", rules });
+  await control({ cmd: "start", turn: 0 });
+  await expect.poll(() => host.panel?.director?.members.length).toBe(5);
+  expect(screen.panel).toBeUndefined();
+  expect(players.every((p) => p.c.panel === undefined)).toBe(true);
+  const id = host.s.people[0].id,
+    action = { turn: host.s.turn, kind: "ready" as const, ids: [] };
+  expect(
+    await call((done) =>
+      screen.socket.emit("control", { cmd: "play", id, action }, done),
+    ),
+  ).toEqual({ error: "VERBOTEN" });
+  expect(await control({ cmd: "play", id, action })).toEqual({});
+  await control({ cmd: "announce", turn: host.s.turn, text: "Hallo" });
+  await expect.poll(() => screen.s.announcement).toBe("Hallo");
+  players[2].socket.disconnect();
+  await expect.poll(() => host.s.paused).toBe(true);
+  const left = host.s.left;
+  await control({ cmd: "extend", turn: host.s.turn });
+  await expect.poll(() => host.s.left).toBe(left + 30000);
+});
+it("verweigert der normalen Steuerung Stellvertreteraktionen", async () => {
+  const { host } = await group();
+  await call((done) =>
+    host.socket.emit("control", { cmd: "start", turn: 0 }, done),
+  );
+  await expect.poll(() => host.s.phase).toBe("cards");
+  expect(host.panel?.director).toBeUndefined();
+  expect(
+    await call((done) =>
+      host.socket.emit(
+        "control",
+        {
+          cmd: "play",
+          id: host.s.people[0].id,
+          action: { turn: 1, kind: "ready", ids: [] },
+        },
+        done,
+      ),
+    ),
+  ).toEqual({ error: "VERBOTEN" });
+});
+it("übernimmt Chronik und Vorlagen nach einem Neustart ohne aktive Spielleitung", async () => {
+  const folder = mkdtempSync(pathJoin(tmpdir(), "rudel-data-"));
+  const options = {
+    port: 0,
+    bind: "127.0.0.1",
+    file: pathJoin(folder, "history.json"),
+    web: "dist/web",
+  };
+  try {
+    await server.close();
+    server = await serve(options);
+    const { host } = await group();
+    const control = (req: Command) =>
+      call((done) => host.socket.emit("control", req, done));
+    const rules = { ...preset(), director: true, discussion: 55 };
+    await control({ cmd: "configure", rules });
+    await control({ cmd: "savePreset", name: "Abend", rules });
+    const cards = host.s.people.map((p, i) => ({
+      id: p.id,
+      role: i === 0 ? ("wolf" as const) : ("villager" as const),
+    }));
+    expect(await control({ cmd: "deal", turn: 0, cards })).toEqual({});
+    for (let turn = 1; turn <= 5; turn++)
+      expect(await control({ cmd: "next", turn })).toEqual({});
+    await expect.poll(() => host.s.phase).toBe("vote");
+    expect(
+      await control({
+        cmd: "play",
+        id: cards[1].id,
+        action: { turn: 6, kind: "vote", ids: [cards[0].id] },
+      }),
+    ).toEqual({});
+    await control({ cmd: "next", turn: 6 });
+    await control({ cmd: "next", turn: 7 });
+    await expect.poll(() => host.panel?.history.length).toBe(1);
+    await server.close();
+    server = await serve(options);
+    const restored = await connect({ key: server.host.split("#")[1] });
+    await expect
+      .poll(() => restored.panel?.history[0]?.winner)
+      .toBe("Das Dorf");
+    expect(restored.panel?.profiles[0].name).toBe("Abend");
+    expect(restored.s.rules.discussion).toBe(55);
+    expect(restored.s.rules.director).toBe(false);
+    expect(restored.s.people).toEqual([]);
+    await call((done) =>
+      restored.socket.emit("control", { cmd: "clearHistory" }, done),
+    );
+    await expect.poll(() => restored.panel?.history).toEqual([]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });

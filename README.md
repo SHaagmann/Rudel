@@ -1,17 +1,35 @@
-# RUDEL
+# RUDEL 1.0.0
 
 Ein lokales Werwolf-Spiel für 5–20 Personen. Ein Windows-PC moderiert, alle Mitspielenden verwenden den Browser auf ihrem Handy. Gespräche finden im Raum statt. Die Spielrunde benötigt nach der Installation keinen Internetzugang.
 
 ## Erste Runde
 
-1. **Rudel Setup 0.5.0.exe** auf dem Windows-PC (x64) ausführen und Rudel starten. Dieser Entwicklungsbuild hat keine digitale Signatur.
+1. **Rudel Setup 1.0.0.exe** auf dem Windows-PC (x64) ausführen und Rudel starten. Dieser Windows-Build hat keine digitale Signatur.
 2. **Lobby öffnen**. Unter **Netzwerk & Hilfe** die zum WLAN passende IPv4-Adresse auswählen. Falls die Firewall fragt, den Zugriff nur im privaten Netzwerk erlauben.
-3. **Dorfplatz öffnen**. Dieses zweite Fenster auf den Fernseher oder Beamer ziehen. Mit F11 oder dem Vollbildsymbol vergrößern. Dort **Ton aktivieren**. Für die Moderation muss eine lokale deutsche Stimme installiert sein. Untertitel sind voreingestellt.
+3. **Dorfplatz öffnen**. Dieses zweite Fenster auf den Fernseher oder Beamer ziehen. Mit F11 oder dem Vollbildsymbol vergrößern. Dort **Ton aktivieren**. 20 deutsche Ansagen sind enthalten. Bei fehlender Aufnahme kann eine lokale deutsche Systemstimme einspringen. Untertitel sind voreingestellt.
 4. Alle verbinden sich mit demselben WLAN, scannen den QR-Code und wählen Namen und Tierzeichen. Die Person am PC spielt ebenfalls über ihr eigenes Handy mit. Die private Steuerung bleibt auf dem PC.
 5. Die erste Runde am besten mit **Klassisch** starten. Alle lesen ihre Karte und bestätigen. Nach spätestens 60 Sekunden beginnt die Nacht. Wer eine geheime Aktion hat, öffnet die eigene Karte. Für den nächsten Schritt zählt die Uhr des Servers.
 6. Am Morgen diskutieren, dann auf dem Handy abstimmen. Am Ende erscheinen Rollen, Verlauf und Auszeichnungen. **Revanche in der Lobby** behält die Gruppe und die Einstellungen bei.
 
 Beim Schließen der Steuerung endet die Sitzung. Der Spielstand einer laufenden Partie bleibt nur im Arbeitsspeicher. Wenn ein Handy kurz die Verbindung verliert, dieselbe Adresse im selben Browser wieder öffnen. Das persönliche Sitzungstoken liegt im lokalen Browserspeicher. Private Fenster, andere Browser oder eine geänderte Adresse haben keinen Zugriff darauf.
+
+## Manuelle Spielleitung
+
+In der Lobby **Manuell** wählen, wenn eine eigene Person moderiert. Sie zählt nicht zu den 5–20 Mitspielenden. Diese Person darf alle Rollen sehen. Die anderen schauen ausschließlich auf den **Dorfplatz** oder ihr Handy.
+
+1. Handys wie gewohnt verbinden. Für alle ohne Smartphone **Name ohne Handy** ausfüllen und **Hinzufügen** wählen. Eine Runde komplett ohne Handys funktioniert ebenfalls.
+2. **Zufällig austeilen** nutzt die aktuellen Regeln. Über **Rollen selbst zuteilen** und **Mit dieser Zuteilung starten** kann die Spielleitung die Besetzung jeder Karte bestimmen. Die Rollenverteilung dieser Runde wird dadurch zu „Eigene Regeln“.
+3. **Rollen einblenden** zeigt die private Übersicht. Personen am Tisch ihre Rolle diskret mitteilen. Die Person links auswählen und rechts den Erhalt oder die gewünschte Aktion bestätigen. Bereits abgegebene Aktionen können nicht überschrieben werden. Das gilt auch für die Spielleitung.
+4. Die Hinweise zur aktuellen Phase vorlesen oder frei sprechen. Ein Text über **Ansage zeigen** erscheint auf dem Dorfplatz und auf den Handys bis zur nächsten Phase. Die automatische Stimme schweigt. Musik und Geräusche können weiterlaufen.
+5. Die Uhr dient zur Orientierung. Auch nach Ablauf sind Eingaben möglich. **Nächste Phase** schließt das Fenster. Bei offenen Entscheidungen ist eine zweite Bestätigung nötig. Fehlende Eingaben verfallen. Die Engine wertet weiterhin alle Aktionen, Folgeaktionen und Siege aus.
+
+Geheime Handystimmen erscheinen auch in der Spielleitung nur als bestätigt. Wer am Tisch eine Wahl für andere einträgt, kennt diese Stimme zwangsläufig. Bei **Automatisch** bleibt die Rollenübersicht gesperrt. Mit **Phasen manuell freigeben** kann ein mitspielender Host den Wechsel steuern, während die normalen Fristen weiter gelten.
+
+## Persönliche Einstellungen
+
+Unter **Spielregeln** können bis zu 15 Vorlagen benannt, gespeichert und geladen werden. Nach dem Laden **Übernehmen** wählen. Die zuletzt übernommenen Regeln bleiben lokal gespeichert. Beim Neustart bleibt die private Spielleitung zunächst aus. Bei aktivierter Verbindungspause setzt der Host die Runde nach der Rückkehr eines Spielers bewusst fort.
+
+Die Kulissen und Musikstücke **Wolfswald** und **Nebelklippen** lassen sich unabhängig kombinieren. **Eigene Ansagen** erlaubt bis zu fünf kurze lokale Audiodateien pro Phase mit jeweils höchstens 5 MB. Diese werden im lokalen Browserspeicher derselben Adresse gespeichert und ersetzen dort die mitgelieferten Ansagen. Am besten den Dorfplatz über die Steuerung öffnen. In einem anderen Browser oder bei einer anderen Portnummer stehen eigene Aufnahmen getrennt zur Verfügung.
 
 ## Hilfe zum Netzwerk
 
@@ -19,7 +37,7 @@ Beim Schließen der Steuerung endet die Sitzung. Der Spielstand einer laufenden 
 - Gastnetze und WLANs mit Geräteisolation können den Zugriff blockieren. VPNs können weitere Adressen einblenden. Bei geändertem Netzwerk die App vor der Runde neu starten.
 - Nur in einem vertrauenswürdigen privaten Netz spielen. Der Server lauscht auf IPv4 und akzeptiert lokale bzw. private Adressen. Lokales HTTP schützt Sitzungsdaten nicht vor Mitlesen im Netz. Keine Portweiterleitung einrichten.
 - Die Anzeige unter `/screen` kann auch als Zuschaueransicht verwendet werden. Die Bedienung erfordert einen zufälligen Host-Schlüssel und eine Verbindung über die lokale Loopback-Adresse. Den privaten Link geheim halten.
-- Nur der Host erhält die Zusammenfassung der letzten 30 beendeten Partien. Diese enthält Datum, Gruppengröße, Sieger, Nachtzahl und Auszeichnungen mit Spielernamen. Die Datei `rudel-history.json` liegt im Electron-Benutzerdatenordner bzw. beim direkten Serverstart im aktuellen Verzeichnis. Nach Schließen des Spiels kann sie zum Löschen der Chronik entfernt werden.
+- Nur der Host erhält die Chronik der letzten 30 beendeten Partien. Sie enthält Datum, Dauer, Modus, Namen, Rollen, Überlebende, Gewinner, MVP, Auszeichnungen und Verlauf. Abgebrochene Partien zählen nicht. Einzelstimmen erscheinen nur bei offener Wahl. Die Chronik lässt sich im Hauptmenü löschen. Frühere Kurzfassungen aus Version 0.5 bleiben lesbar. Die Datei `rudel-history.json` liegt im Electron-Benutzerdatenordner bzw. beim direkten Serverstart im aktuellen Verzeichnis. Einstellungen und Vorlagen liegen daneben in `rudel-history.json.settings.json`. Sitzungsschlüssel werden nicht mitgespeichert.
 
 ## Entwicklung
 
@@ -40,16 +58,18 @@ Der Server zeigt die drei Einstiegsadressen im Terminal. Standardport ist 3000. 
 | `npm run installer` | Windows-Installer in `release/` |
 | `npm test` | Vitest für Engine, Rechte, Sitzungen und 80 simulierte Runden |
 | `npm run test:browser` | Nach dem Build mit installiertem Chrome fünf unabhängige mobile Browseransichten, öffentliche Anzeige und Steuerung. Für Edge vorher `$env:CHANNEL="msedge"` setzen |
-| `node tests/desktop.mjs` | Nach dem Paketieren Fenster, QR-Code, Tonsteuerung, deutsche Stimme und Beenden prüfen |
+| `npm run test:director` | Manuelle Tischrunde, private Ergebnisse, öffentliche Ansage und Chronik |
+| `npm run test:desktop` | Nach dem Paketieren die Fenster, QR-Code, 26 lokale Audiodateien und Beenden prüfen |
+| `$env:BALANCE="1"; npm test` | Zusätzlich 8.000 Modellrunden ausführen und die CSV neu schreiben |
 
 ## Aufbau
 
 Die TypeScript-Projekte teilen sich eine Paketdefinition und ein Lockfile. `apps/server` stellt Fastify, Socket.IO und die Adressauswahl bereit. `packages/engine` enthält die vom Transport unabhängige Zustandsmaschine. Zufall und Zeit sind für Tests steuerbar. `packages/shared` definiert den Nachrichtenvertrag, Zod-Schemata und Rollen. Die React-Ansichten liegen in `apps/host-ui` und `apps/player-ui`, gemeinsame Komponenten in `packages/ui`. `apps/desktop` startet den gebündelten Server in Electron.
 
-Die Zustandsprojektionen sind getrennt. Nur die eigene Verbindung erhält Rolle, Aktionsziele und private Ergebnisse. Das Rudel sieht seine Mitwölfe und ihre aktuelle Zielwahl. Der Server prüft Sitzung, Phase, Frist, gültige Ziele und bereits abgegebene Aktionen. Im Browser werden keine Entscheidungen über den Spielausgang getroffen.
+Die Zustandsprojektionen sind getrennt. Im Automatikmodus erhält jede Person ihre eigenen privaten Ergebnisse. Ein vor dem Start ausdrücklich gewählter Spielleiter erhält die zusätzliche Rollenansicht über die authentifizierte Steuerung. Das Rudel sieht seine Mitwölfe und ihre aktuelle Zielwahl. Der Server prüft Sitzung, Phase, Frist, gültige Ziele und bereits abgegebene Aktionen. Im Browser werden keine Entscheidungen über den Spielausgang getroffen.
 
 [Spielregeln und Sonderfälle](docs/regeln.md) · [Bild- und Tonquellen](docs/artwork.md). Der Build legt Lizenzhinweise unter `/client-licenses.txt` und `/server-licenses.txt` ab.
 
 ## Stand der Erprobung
 
-Entwicklungsstand 0.5.0. Die automatisierten Simulationen prüfen vollständige Abläufe. Aussagen über die Gewinnchancen der Fraktionen erfordern echte Spielrunden. Tests auf realen iPhones und Android-Geräten sowie eine Offline-Neuinstallation auf einem sauberen Windows-System stehen aus.
+[Testprotokoll und Balancing](docs/tests.md) · [Simulation als CSV](docs/simulation.csv). Die Tests umfassen eine Android-WebView im Emulator und iPhone-Browserprofile in WebKit. Ein Test auf physischen Handys sowie eine Neuinstallation auf einem frisch aufgesetzten Windows-System stehen aus. Der Installer ist nicht digital signiert.
