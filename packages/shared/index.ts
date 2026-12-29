@@ -214,6 +214,7 @@ export const joinSchema = z.strictObject({
     .max(avatars.length - 1),
 });
 export const hostSchema = z.discriminatedUnion("cmd", [
+  z.strictObject({ cmd: z.enum(["pairPhone", "unpairPhone"]) }),
   z.strictObject({ cmd: z.literal("seat"), ...joinSchema.shape }),
   z.strictObject({ cmd: z.literal("play"), id: target, action: actionSchema }),
   z.strictObject({
@@ -266,6 +267,7 @@ export type Person = {
 };
 export type Option = { kind: Choice; targets: string[]; count: number };
 export type PrivateView = {
+  turn: number;
   id: string;
   role?: Role;
   notes: string[];
@@ -313,6 +315,12 @@ export type DirectorView = {
 };
 export type Profile = { name: string; rules: Rules };
 export type AdminView = {
+  phone?: {
+    connected: boolean;
+    paired: boolean;
+    invite?: string;
+    expires?: number;
+  };
   addresses: string[];
   history: RecordView[];
   profiles: Profile[];
@@ -327,6 +335,7 @@ export interface ClientEvents {
   control: (request: Command, ack: Ack) => void;
 }
 export interface ServerEvents {
+  paired: (token: string) => void;
   state: (state: PublicView) => void;
   personal: (state: PrivateView) => void;
   admin: (data: AdminView) => void;

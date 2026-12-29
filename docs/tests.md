@@ -1,6 +1,13 @@
-# Prüfprotokoll für RUDEL 1.0.0
+# Prüfprotokoll für RUDEL 1.1.0
 
-## Automatisierte Prüfung
+## Änderungen in 1.1.0
+
+- Mit `BALANCE=1` liefen alle 37 Tests einschließlich 8.000 Modellrunden. Der zusätzliche Servertest prüft Einmalcode, getrennte Rechte, Wiederverbindung und Widerruf der Handy-Sitzung.
+- Der Chrome-Test mit `MOBILE_DIRECTOR=1` öffnet die private Einladung im mobilen Browserprofil über die Lobby-Adresse, lädt den Tab neu und leitet eine vollständige Tischrunde. Anschließend trennt der PC die Verbindung. Der Test liest den Einladungswert aus der autorisierten PC-Sitzung. Eine Kamera wird dabei nicht verwendet.
+- Mit `TEST_BUZZ=1` zeichnet der Browsertest die Aufrufe einer nachgebildeten Vibrations-API für die fünf Spielenden auf. Er prüft die gespeicherte Einstellung, den Testknopf, die Kartenverteilung und das Signal für den Seher. Ob ein Gerät tatsächlich vibriert, lässt sich damit nicht feststellen.
+- Die gepackte Windows-App wurde mit frischem Profil gestartet. Beide Fenster und die 26 lokalen Tondateien wurden geprüft. Eine Neuinstallation über den Assistenten und Tests mit physischen Handys stehen aus.
+
+## Bisherige Prüfung in 1.0.0
 
 - Node.js 24.13, Windows x64, TypeScript-Prüfung und Vite-Produktionsbuild.
 - `npm test` prüft die Spielregeln und den Nachrichtenvertrag. Mit gesetztem `BALANCE=1` liefen alle 36 Tests inklusive des längeren Simulationslaufs.

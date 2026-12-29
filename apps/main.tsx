@@ -16,16 +16,24 @@ import type {
 import { Host, Screen } from "./host-ui";
 import { Player } from "./player-ui";
 const path = location.pathname;
+const remote = path === "/leitung";
+let invite = remote ? location.hash.slice(1) : "";
+if (invite) {
+  sessionStorage.removeItem("phone");
+  history.replaceState(null, "", "/leitung");
+}
 if (path === "/host" && location.hash) {
   sessionStorage.setItem("key", location.hash.slice(1));
   history.replaceState(null, "", "/host");
 }
 const auth = () =>
-  path === "/host"
-    ? { key: sessionStorage.getItem("key") }
-    : path === "/"
-      ? { token: localStorage.getItem("player") }
-      : {};
+  remote
+    ? { invite, phone: sessionStorage.getItem("phone") }
+    : path === "/host"
+      ? { key: sessionStorage.getItem("key") }
+      : path === "/"
+        ? { token: localStorage.getItem("player") }
+        : {};
 const socket: Socket<ServerEvents, ClientEvents> = io({
   autoConnect: false,
   auth: (cb) => cb(auth()),
@@ -63,7 +71,18 @@ function App() {
         grant(undefined);
       });
     socket.on("state", set).on("personal", personal).on("admin", grant);
+    socket.on("paired", (key) => {
+      invite = "";
+      sessionStorage.setItem("phone", key);
+    });
     socket.on("revoked", (msg) => {
+      if (remote) {
+        invite = "";
+        sessionStorage.removeItem("phone");
+        grant(undefined);
+        warn(msg);
+        return;
+      }
       if (msg !== "In einem anderen Tab geöffnet.")
         localStorage.removeItem("player");
       personal(undefined);
@@ -105,9 +124,10 @@ function App() {
           <h2>Verbindung wird hergestellt …</h2>
           <p>Bleib im selben WLAN und lass diese Seite geöffnet.</p>
         </main>
-      ) : path === "/host" ? (
+      ) : path === "/host" || remote ? (
         admin ? (
           <Host
+            remote={remote}
             s={s}
             {...admin}
             send={(r) => socket.emit("control", r, done)}
@@ -116,7 +136,9 @@ function App() {
           <main>
             <h2>Private Steuerung</h2>
             <p>
-              Öffne am Host-PC den vollständigen Link aus dem Serverfenster.
+              {remote
+                ? "Wähle am PC „Manuell“ und „Handy koppeln“. Scanne den privaten QR-Code."
+                : "Öffne am Host-PC den vollständigen Link aus dem Serverfenster."}
             </p>
           </main>
         )

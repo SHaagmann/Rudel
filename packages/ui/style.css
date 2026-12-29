@@ -440,6 +440,32 @@ nav.panel {
 .mobile .timer {
   font-size: 1.3rem;
 }
+.alertControl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.alertControl button {
+  font-size: 14px;
+  padding: 8px 10px;
+  min-height: 44px;
+}
+.yourTurn {
+  background: var(--gold);
+  color: var(--ink);
+  padding: 10px;
+  text-align: center;
+  font-weight: bold;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  animation: turnPulse 1s ease-in-out 3 alternate;
+}
+@keyframes turnPulse {
+  to {
+    box-shadow: 0 0 24px #ffda9088;
+  }
+}
 .avatars {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -593,6 +619,78 @@ nav.panel {
 }
 .director {
   margin-top: 26px;
+}
+.pairPhone {
+  margin-bottom: 18px;
+  background: #071722de;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 10px 18px;
+}
+.pairPhone img {
+  display: block;
+}
+.pairPhone b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold);
+}
+.phoneHost .lobby > .qr {
+  order: 2;
+}
+.phoneHost .lobby {
+  grid-template-columns: minmax(0, 1fr);
+}
+.phoneHost .directorGrid > *,
+.phoneHost .directorGrid,
+.phoneHost .members {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .phoneHost header {
+    padding: 14px 0;
+  }
+  .phoneHost .brand {
+    font-size: 17px;
+    gap: 6px;
+  }
+  .phoneHost .status {
+    font-size: 14px;
+    padding: 7px 10px;
+  }
+  .phoneHost .panel,
+  .phoneHost .director .panel,
+  .phoneHost .guidance {
+    padding: 14px;
+  }
+  .phoneHost button {
+    padding: 10px 12px;
+    min-height: 44px;
+  }
+  .phoneHost nav button {
+    flex-grow: 1;
+    font-size: 15px;
+  }
+  .phoneHost .directorGrid,
+  .phoneHost .members {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .phoneHost .members {
+    max-height: 30vh;
+  }
+  .phoneHost .members .portrait {
+    width: 36px;
+  }
+  .phoneHost .director .row > button {
+    flex-grow: 1;
+  }
+  .phoneHost .seats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .phoneHost .assign select {
+    padding-inline: 6px;
+  }
 }
 .directorGrid {
   display: grid;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   ChevronRight,
   Eye,
@@ -189,16 +189,89 @@ export function Actions({
     </div>
   );
 }
+function AlertControl({ pending, lobby }: { pending: string; lobby: boolean }) {
+  const supported = typeof navigator.vibrate === "function";
+  const [enabled, setEnabled] = useState(
+    () => localStorage.getItem("rudel-vibration") !== "off",
+  );
+  const [blocked, setBlocked] = useState(false);
+  const last = useRef("");
+  function pulse() {
+    let ok = false;
+    try {
+      ok = navigator.vibrate([230, 110, 300]);
+    } catch {}
+    setBlocked(!ok);
+    if (ok && pending) last.current = pending;
+  }
+  useEffect(() => {
+    if (!supported || !enabled || !pending) return;
+    const alert = () => {
+      if (document.visibilityState === "visible" && last.current !== pending)
+        pulse();
+    };
+    alert();
+    document.addEventListener("visibilitychange", alert);
+    document.addEventListener("click", alert);
+    return () => {
+      document.removeEventListener("visibilitychange", alert);
+      document.removeEventListener("click", alert);
+      try {
+        navigator.vibrate(0);
+      } catch {}
+    };
+  }, [pending, supported, enabled]);
+  return (
+    <div className="alertControl">
+      {supported ? (
+        <>
+          <button
+            aria-pressed={enabled}
+            onClick={(event) => {
+              event.stopPropagation();
+              localStorage.setItem("rudel-vibration", enabled ? "off" : "on");
+              setEnabled(!enabled);
+              if (!enabled) pulse();
+              else {
+                setBlocked(false);
+                try {
+                  navigator.vibrate(0);
+                } catch {}
+              }
+            }}
+          >
+            <Vibrate size={17} /> Vibration {enabled ? "an" : "aus"}
+          </button>
+          {enabled && (lobby || blocked) && (
+            <button onClick={pulse}>Testen</button>
+          )}
+          {blocked && (
+            <small>
+              Vibration blockiert. Tippe auf „Testen“ oder prüfe die
+              Geräteeinstellungen.
+            </small>
+          )}
+        </>
+      ) : (
+        lobby && (
+          <small>
+            Dein Browser unterstützt keine Vibration. Achte auf „Du bist dran“.
+          </small>
+        )
+      )}
+    </div>
+  );
+}
 export function Player({ s, me, join, act }: Props) {
-  const [show, reveal] = useState(false),
-    [buzz, vibrate] = useState(false);
+  const [show, reveal] = useState(false);
   const self = s.people.find((p) => p.id === me?.id);
+  const pending =
+    me && me.turn === s.turn && me.options.length && !s.paused
+      ? me.id + "-" + s.turn
+      : "";
   useEffect(() => {
     reveal(false);
   }, [s.turn, me?.id]);
-  useEffect(() => {
-    if (buzz && me?.options.length && !s.paused) navigator.vibrate?.(150);
-  }, [s.turn, buzz, !!me?.options.length, s.paused]);
   useEffect(() => {
     const hide = () => {
       if (document.hidden) reveal(false);
@@ -211,23 +284,19 @@ export function Player({ s, me, join, act }: Props) {
     <main className="mobile">
       <header>
         <Brand />
-        {!!navigator.vibrate && (
-          <button
-            className="icon"
-            aria-label="Vibration"
-            aria-pressed={buzz}
-            onClick={() => vibrate(!buzz)}
-          >
-            <Vibrate />
-          </button>
-        )}
+        <AlertControl pending={pending} lobby={s.phase === "lobby"} />
       </header>
+      {pending && (
+        <div role="status" className="yourTurn" key={pending}>
+          Du bist dran
+        </div>
+      )}
       {s.announcement && (
         <p role="status" className="notice">
           {s.announcement}
         </p>
       )}
-      {!me || !self ? (
+      {me && me.turn !== s.turn ? null : !me || !self ? (
         <Join s={s} join={join} />
       ) : (
         <>

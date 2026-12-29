@@ -94,7 +94,7 @@ export async function serve({
   });
   http.get("/*", async (req, res) => {
     const path = req.url.split("?")[0];
-    const filename = ["/", "/host", "/screen"].includes(path)
+    const filename = ["/", "/host", "/screen", "/leitung"].includes(path)
       ? "index.html"
       : path.slice(1);
     const type = mime[filename.split(".").pop()!];
@@ -117,6 +117,17 @@ export async function serve({
             req.headers.origin === "http://" + req.headers.host),
       ),
   });
+  // Only the PC can mint an invitation. The reusable phone session is distinct
+  // from both the single-use invitation and the loopback-only administrator.
+  let invite = "",
+    expires = 0,
+    phoneKey = "",
+    phoneId = "";
+  function unpair() {
+    io.sockets.sockets.get(phoneId)?.emit("revoked", "Handy getrennt.");
+    invite = phoneId = phoneKey = "";
+    expires = 0;
+  }
   function update() {
     if (game.phase === "end" && savedTurn !== game.turn) {
       savedTurn = game.turn;
@@ -133,6 +144,14 @@ export async function serve({
           history,
           profiles,
           storageError,
+          phone: { connected: !!phoneId, paired: !!phoneKey, invite, expires },
+          director: game.directorView(),
+        });
+      if (s.id === phoneId && game.rules.director)
+        s.emit("admin", {
+          addresses: [],
+          history: [],
+          profiles: [],
           director: game.directorView(),
         });
       if (s.data.player) s.emit("personal", game.personal(s.data.player));
@@ -141,6 +160,27 @@ export async function serve({
   io.on("connection", (s) => {
     const auth = s.handshake.auth;
     s.data.admin = s.handshake.address === "127.0.0.1" && auth.key === adminKey;
+    if (!s.data.admin && (auth.invite || auth.phone)) {
+      if (
+        game.rules.director &&
+        invite &&
+        auth.invite === invite &&
+        expires > Date.now()
+      ) {
+        invite = "";
+        expires = 0;
+        phoneId = s.id;
+        phoneKey = secret();
+        s.emit("paired", phoneKey);
+      } else if (game.rules.director && phoneKey && auth.phone === phoneKey) {
+        io.sockets.sockets
+          .get(phoneId)
+          ?.emit("revoked", "In einem anderen Tab geöffnet.");
+        phoneId = s.id;
+      } else {
+        s.emit("revoked", "Kopplung abgelaufen. Bitte am PC neu koppeln.");
+      }
+    }
     function revoke(id: string, msg = "Sitzung beendet.") {
       const previous = io.sockets.sockets.get(active.get(id) ?? "");
       if (previous) {
@@ -155,7 +195,7 @@ export async function serve({
       active.set(id, s.id);
       game.players.find((p) => p.id === id)!.online = true;
     }
-    if (auth.token && !s.data.admin) {
+    if (auth.token && !s.data.admin && phoneId !== s.id) {
       const id = sessions.get(auth.token);
       if (id) attach(id);
       else s.emit("revoked", "Die Sitzung ist abgelaufen.");
@@ -175,7 +215,8 @@ export async function serve({
     }
     s.on("join", (raw, ack) =>
       handle(ack, () => {
-        if (s.data.admin || s.data.player) throw Error("VERBOTEN");
+        if (s.data.admin || s.data.player || s.id === phoneId)
+          throw Error("VERBOTEN");
         const { name, avatar } = joinSchema.parse(raw);
         const id = randomUUID(),
           token = secret();
@@ -195,11 +236,39 @@ export async function serve({
     );
     s.on("control", (raw, ack) =>
       handle(ack, () => {
-        if (!s.data.admin) throw Error("VERBOTEN");
+        const remote = s.id === phoneId && game.rules.director;
+        if (!s.data.admin && !remote) throw Error("VERBOTEN");
         const req = hostSchema.parse(raw),
           now = Date.now();
+        if (
+          remote &&
+          ![
+            "seat",
+            "deal",
+            "play",
+            "announce",
+            "extend",
+            "kick",
+            "start",
+            "pause",
+            "resume",
+            "next",
+            "stop",
+            "reset",
+          ].includes(req.cmd)
+        )
+          throw Error("VERBOTEN");
         if ("turn" in req && req.turn !== game.turn) throw Error("ABGELAUFEN");
         switch (req.cmd) {
+          case "pairPhone":
+            if (!game.rules.director) throw Error("VERBOTEN");
+            unpair();
+            invite = secret();
+            expires = now + 120000;
+            break;
+          case "unpairPhone":
+            unpair();
+            break;
           case "clearHistory":
             if (game.phase !== "lobby") throw Error("PHASE");
             history = [];
@@ -248,6 +317,7 @@ export async function serve({
             if (!req.rules.director && game.players.some((p) => p.table))
               throw Error("TISCH");
             game.rules = req.rules;
+            if (!game.rules.director) unpair();
             settings();
             break;
           case "kick":
@@ -279,6 +349,10 @@ export async function serve({
       }),
     );
     s.on("disconnect", () => {
+      if (phoneId === s.id) {
+        phoneId = "";
+        update();
+      }
       const id = s.data.player;
       if (id && active.get(id) === s.id) {
         active.delete(id);
@@ -308,6 +382,10 @@ export async function serve({
   addresses.push(base, "http://localhost:" + info.port);
   url = addresses[0];
   const clock = setInterval(() => {
+    if (invite && Date.now() >= expires) {
+      unpair();
+      update();
+    }
     if (game.tick(Date.now())) update();
   }, 150);
   return {

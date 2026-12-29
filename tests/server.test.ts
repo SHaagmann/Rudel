@@ -40,7 +40,9 @@ async function connect(auth = {}) {
     admin: false,
     panel: undefined as AdminView | undefined,
     revoked: false,
+    phoneKey: "",
   };
+  socket.on("paired", (key) => (state.phoneKey = key));
   socket.on("state", (s) => (state.s = s));
   socket.on("personal", (p) => (state.personal = p));
   socket.on("admin", (view) => {
@@ -65,6 +67,42 @@ const join = async (name: string) => {
   expect(token).toHaveLength(64);
   return { ...c, token, c };
 };
+it("koppelt nur ein Handy einmalig und widerruft auch dessen Sitzung", async () => {
+  const { host, screen, players } = await group();
+  const control = (c: typeof host, r: Command) =>
+    call((done) => c.socket.emit("control", r, done));
+  expect(await control(host, { cmd: "pairPhone" })).toEqual({
+    error: "VERBOTEN",
+  });
+  await control(host, {
+    cmd: "configure",
+    rules: { ...preset(), director: true },
+  });
+  expect(await control(screen, { cmd: "pairPhone" })).toEqual({
+    error: "VERBOTEN",
+  });
+  await control(host, { cmd: "pairPhone" });
+  await expect.poll(() => host.panel?.phone?.invite).toHaveLength(64);
+  const invite = host.panel!.phone!.invite!;
+  expect(JSON.stringify(players[0].c.s)).not.toContain(invite);
+  const phone = await connect({ invite });
+  await expect.poll(() => phone.admin).toBe(true);
+  expect(phone.panel?.phone).toBeUndefined();
+  expect(phone.phoneKey).toHaveLength(64);
+  expect((await connect({ invite })).revoked).toBe(true);
+  for (const cmd of ["pairPhone", "clearHistory", "unpairPhone"] as const)
+    expect(await control(phone, { cmd })).toEqual({ error: "VERBOTEN" });
+  phone.socket.disconnect();
+  const session = await connect({ phone: phone.phoneKey });
+  expect(await control(session, { cmd: "start", turn: 0 })).toEqual({});
+  await expect.poll(() => session.panel?.director?.members.length).toBe(5);
+  await control(host, { cmd: "unpairPhone" });
+  await expect.poll(() => session.revoked).toBe(true);
+  expect(await control(session, { cmd: "next", turn: host.s.turn })).toEqual({
+    error: "VERBOTEN",
+  });
+  expect((await connect({ phone: phone.phoneKey })).revoked).toBe(true);
+});
 async function group() {
   const host = await connect({ key: server.host.split("#")[1] });
   const screen = await connect({ key: "falsch" });

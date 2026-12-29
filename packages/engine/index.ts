@@ -345,6 +345,7 @@ export class Game {
       );
     return {
       id,
+      turn: this.turn,
       role: this.phase === "lobby" ? undefined : p.role,
       notes,
       pack,

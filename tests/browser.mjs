@@ -56,6 +56,14 @@ try {
     p.on("response", (r) => {
       if (r.status() >= 400) failures.push(r.status() + " " + r.url());
     });
+    if (mobile && process.env.TEST_BUZZ)
+      await p.addInitScript(() => {
+        window.pulses = [];
+        navigator.vibrate = (v) => {
+          if (v) window.pulses.push(v);
+          return true;
+        };
+      });
     await p.goto(path);
     return p;
   }
@@ -106,6 +114,14 @@ try {
   for (const name of ["Iris", "Jana", "Leo", "Mara", "Piet"]) {
     const p = await page(joinUrl, 375, 780);
     players.push(p);
+    if (process.env.TEST_BUZZ && name === "Iris") {
+      await click(p, "Vibration an");
+      await p.reload();
+      await click(p, "Vibration aus");
+      await click(p, "Testen");
+      assert.equal(await p.evaluate(() => window.pulses.length), 2);
+      await p.evaluate(() => (window.pulses = []));
+    }
     await p.locator("input").fill(name);
     if (name === "Iris") await snap(p, "join");
     await click(
@@ -123,6 +139,9 @@ try {
     seer,
     others = [];
   for (const p of players) {
+    await p.getByText("Du bist dran").waitFor();
+    if (process.env.TEST_BUZZ)
+      assert.equal(await p.evaluate(() => window.pulses.length), 1);
     await click(p, "Geheime Karte öffnen");
     const role = await p.locator("h2").innerText(),
       name = await p.locator(".row b").innerText();
@@ -139,6 +158,11 @@ try {
   const next = () => click(host, "Nächste Phase");
   await next();
   await seer.getByText("Nachtwache", { exact: true }).waitFor();
+  if (process.env.TEST_BUZZ) {
+    await seer.waitForFunction(() => window.pulses.length === 2);
+    for (const p of [wolf, ...others])
+      assert.equal(await p.evaluate(() => window.pulses.length), 1);
+  }
   await seer.reload();
   await click(seer, "Geheime Karte öffnen");
   assert.equal(await seer.locator("h2").innerText(), "Seher");

@@ -17,6 +17,7 @@ import {
   Users,
   Clock,
   Radio,
+  Smartphone,
 } from "lucide-react";
 import { Brand, Result, Roster, Timer } from "../../packages/ui/common";
 import {
@@ -34,8 +35,10 @@ function Lobby({
   s,
   send,
   addresses,
+  remote,
 }: {
   s: PublicView;
+  remote?: boolean;
   send?: (r: Command) => void;
   addresses?: string[];
 }) {
@@ -85,7 +88,7 @@ function Lobby({
       </section>
       <div className="stack">
         {send ? (
-          <Mode s={s} send={send} />
+          <Mode s={s} send={send} remote={remote} />
         ) : (
           s.rules.director && (
             <b className="notice">
@@ -318,8 +321,74 @@ export function Screen({ s }: { s: PublicView }) {
     </main>
   );
 }
+function PairPhone({
+  s,
+  phone,
+  send,
+}: {
+  s: PublicView;
+  phone: NonNullable<AdminView["phone"]>;
+  send: (r: Command) => void;
+}) {
+  const [image, setImage] = useState("");
+  const link = phone.invite ? s.join + "/leitung#" + phone.invite : "";
+  useEffect(() => {
+    let active = true;
+    setImage("");
+    if (link)
+      void QRCode.toDataURL(link, { width: 360, margin: 3 }).then((src) => {
+        if (active) setImage(src);
+      });
+    return () => {
+      active = false;
+    };
+  }, [link]);
+  const local = /^http:\/\/(127\.|localhost)/.test(s.join);
+  return (
+    <section className="pairPhone">
+      <div className="row">
+        <b>
+          <Smartphone size={17} />{" "}
+          {phone.paired
+            ? phone.connected
+              ? "Handy verbunden"
+              : "Handy offline · Kopplung aktiv"
+            : "Spielleitung am Handy"}
+        </b>
+        {phone.paired || link ? (
+          <button onClick={() => send({ cmd: "unpairPhone" })}>
+            {phone.paired ? "Handy trennen" : "Kopplung abbrechen"}
+          </button>
+        ) : (
+          <button onClick={() => send({ cmd: "pairPhone" })}>
+            Handy koppeln
+          </button>
+        )}
+      </div>
+      {link && (
+        <div className="qr center">
+          <p>
+            Privater QR-Code · Nur die Spielleitung darf ihn scannen. Einmal
+            gültig für zwei Minuten. Nutze ein vertrauenswürdiges WLAN.
+          </p>
+          {local && (
+            <strong>
+              Nur am PC erreichbar. Wähle unter Netzwerk &amp; Hilfe deine
+              WLAN-Adresse.
+            </strong>
+          )}
+          {image && (
+            <img src={image} alt="Privater QR-Code für die Spielleitung" />
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
 export function Host({
   s,
+  phone,
+  remote,
   addresses,
   history,
   profiles,
@@ -328,10 +397,12 @@ export function Host({
   send,
 }: {
   s: PublicView;
-
+  remote?: boolean;
   send: (r: Command) => void;
 } & AdminView) {
-  const [menu, home] = useState(s.phase === "lobby" && s.people.length === 0),
+  const [menu, home] = useState(
+      !remote && s.phase === "lobby" && s.people.length === 0,
+    ),
     [settings, open] = useState(false),
     [log, archive] = useState(false),
     [ending, confirm] = useState(false);
@@ -345,16 +416,19 @@ export function Host({
     </button>
   );
   return (
-    <main>
+    <main className={remote ? "phoneHost" : undefined}>
       <header>
         <Brand />
         <div className="row">
           <span className="status">
-            <i className="dot" /> Server online
+            <i className="dot" /> {remote ? "Spielleitung" : "Server online"}
           </span>
-          {(!menu || !lobby) && display}
+          {!remote && (!menu || !lobby) && display}
         </div>
       </header>
+      {phone && s.rules.director && (!menu || !lobby) && (
+        <PairPhone s={s} phone={phone} send={send} />
+      )}
       {storageError && (
         <p className="notice">
           Lokale Daten konnten nicht gelesen oder gespeichert werden.
@@ -406,18 +480,27 @@ export function Host({
         </section>
       ) : lobby ? (
         <>
-          <div className="eyebrow">Private Steuerung · 1.0.0</div>
+          <div className="eyebrow">Private Steuerung · 1.1.0</div>
           <div className="row">
             <h1>Lobby</h1>
-            <button onClick={() => open(true)}>
-              <Settings2 /> Spielregeln
-            </button>
+            {!remote && (
+              <button onClick={() => open(true)}>
+                <Settings2 /> Spielregeln
+              </button>
+            )}
           </div>
-          <Lobby s={s} addresses={addresses} send={send} />
+          <Lobby
+            s={s}
+            addresses={remote ? undefined : addresses}
+            send={send}
+            remote={remote}
+          />
           <footer>
-            <button className="plain" onClick={() => home(true)}>
-              Zum Hauptmenü
-            </button>
+            {!remote && (
+              <button className="plain" onClick={() => home(true)}>
+                Zum Hauptmenü
+              </button>
+            )}
             <span>
               <Radio size={16} /> Ton auf dem Dorfplatz aktivieren
             </span>

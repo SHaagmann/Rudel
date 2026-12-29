@@ -23,7 +23,7 @@ import { Portrait, Timer } from "../../packages/ui/common";
 import { deck } from "../../packages/engine/deck";
 type Props = { s: PublicView; send: (c: Command) => void };
 
-export function Mode({ s, send }: Props) {
+export function Mode({ s, send, remote }: Props & { remote?: boolean }) {
   const director = s.rules.director;
   return (
     <section className="panel stack">
@@ -31,29 +31,37 @@ export function Mode({ s, send }: Props) {
         <div>
           <div className="eyebrow">Spielleitung</div>
         </div>
-        <div className="seg">
-          <button
-            aria-pressed={!director}
-            onClick={() =>
-              send({ cmd: "configure", rules: { ...s.rules, director: false } })
-            }
-          >
-            Automatisch
-          </button>
-          <button
-            aria-pressed={director}
-            onClick={() =>
-              send({ cmd: "configure", rules: { ...s.rules, director: true } })
-            }
-          >
-            <Mic size={18} />
-            Manuell
-          </button>
-        </div>
+        {!remote && (
+          <div className="seg">
+            <button
+              aria-pressed={!director}
+              onClick={() =>
+                send({
+                  cmd: "configure",
+                  rules: { ...s.rules, director: false },
+                })
+              }
+            >
+              Automatisch
+            </button>
+            <button
+              aria-pressed={director}
+              onClick={() =>
+                send({
+                  cmd: "configure",
+                  rules: { ...s.rules, director: true },
+                })
+              }
+            >
+              <Mic size={18} />
+              Manuell
+            </button>
+          </div>
+        )}
       </div>
       <small>
         {director
-          ? "Du leitest die Runde und spielst selbst nicht mit. Nur hier siehst du die Rollen. Handys und Plätze am Tisch lassen sich kombinieren."
+          ? "Die Spielleitung sieht alle Rollen am PC und auf dem gekoppelten Handy. Handys und Plätze am Tisch lassen sich kombinieren."
           : "RUDEL moderiert für euch. Du kannst selbst per Handy mitspielen."}
       </small>
       {director && <Table {...{ s, send }} />}
@@ -270,7 +278,13 @@ export function Director({ s, send, view }: { view: DirectorView } & Props) {
                   <button
                     key={m.id}
                     aria-pressed={m.id === member.id}
-                    onClick={() => pick(m.id)}
+                    onClick={() => {
+                      pick(m.id);
+                      if (matchMedia("(max-width: 850px)").matches)
+                        document
+                          .getElementById("selected-member")
+                          ?.scrollIntoView({ block: "start" });
+                    }}
                   >
                     <Portrait role={m.role!} />
                     <span className="grow">
@@ -296,7 +310,7 @@ export function Director({ s, send, view }: { view: DirectorView } & Props) {
               })}
             </div>
           </div>
-          <div className="stack">
+          <div className="stack" id="selected-member">
             <div className="panel stack">
               <div className="eyebrow">{roles[member.role!][0]}</div>
               <h3>{name(member.id)}</h3>

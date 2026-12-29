@@ -1,10 +1,12 @@
-# RUDEL 1.0.0
+# RUDEL 1.1.0
 
-Ein lokales Werwolf-Spiel für 5–20 Personen. Ein Windows-PC moderiert, alle Mitspielenden verwenden den Browser auf ihrem Handy. Gespräche finden im Raum statt. Die Spielrunde benötigt nach der Installation keinen Internetzugang.
+[Öffentliche Browser-Demo](https://shaagmann.github.io/rudel-site/) · [Website-Repository](https://github.com/SHaagmann/rudel-site)
+
+Ein lokales Werwolf-Spiel für 5–20 Personen. RUDEL läuft auf einem Windows-PC und moderiert auf Wunsch automatisch. Bei manueller Spielleitung kann eine zusätzliche Person die Runde am PC oder Handy leiten. Gespräche finden im Raum statt. Nach der Installation benötigt das Spiel keinen Internetzugang.
 
 ## Erste Runde
 
-1. **Rudel Setup 1.0.0.exe** auf dem Windows-PC (x64) ausführen und Rudel starten. Dieser Windows-Build hat keine digitale Signatur.
+1. **Rudel-Setup-1.1.0.exe** auf dem Windows-PC (x64) ausführen und Rudel starten. Dieser Windows-Build hat keine digitale Signatur.
 2. **Lobby öffnen**. Unter **Netzwerk & Hilfe** die zum WLAN passende IPv4-Adresse auswählen. Falls die Firewall fragt, den Zugriff nur im privaten Netzwerk erlauben.
 3. **Dorfplatz öffnen**. Dieses zweite Fenster auf den Fernseher oder Beamer ziehen. Mit F11 oder dem Vollbildsymbol vergrößern. Dort **Ton aktivieren**. 20 deutsche Ansagen sind enthalten. Bei fehlender Aufnahme kann eine lokale deutsche Systemstimme einspringen. Untertitel sind voreingestellt.
 4. Alle verbinden sich mit demselben WLAN, scannen den QR-Code und wählen Namen und Tierzeichen. Die Person am PC spielt ebenfalls über ihr eigenes Handy mit. Die private Steuerung bleibt auf dem PC.
@@ -25,6 +27,17 @@ In der Lobby **Manuell** wählen, wenn eine eigene Person moderiert. Sie zählt 
 
 Geheime Handystimmen erscheinen auch in der Spielleitung nur als bestätigt. Wer am Tisch eine Wahl für andere einträgt, kennt diese Stimme zwangsläufig. Bei **Automatisch** bleibt die Rollenübersicht gesperrt. Mit **Phasen manuell freigeben** kann ein mitspielender Host den Wechsel steuern, während die normalen Fristen weiter gelten.
 
+### Spielleitung auf dem Handy
+
+1. Am PC die Lobby öffnen und **Manuell** wählen. Unter **Netzwerk & Hilfe** die WLAN-Adresse prüfen.
+2. In der privaten Steuerung **Handy koppeln** wählen. Den privaten QR-Code nur mit dem Handy der Spielleitung scannen. Der Code gilt zwei Minuten und lässt sich einmal verwenden. Der normale QR-Code auf dem Dorfplatz bleibt für Mitspielende bestimmt.
+3. Vom Handy aus Plätze hinzufügen, Karten verteilen, Entscheidungen eintragen und die Phasen wechseln. Der Windows-PC muss währenddessen laufen. Die Regeln, Chronik und Kopplung verwaltet weiterhin der PC.
+4. Bei einer Unterbrechung denselben Tab erneut laden. Falls der Tab geschlossen wurde, am PC **Handy trennen** und neu koppeln. Die Kopplung gilt auch für eine Revanche. Nach der letzten Runde trennen. Ein Wechsel zu **Automatisch** oder das Beenden der App beendet die Kopplung ebenfalls.
+
+### Vibration bei eigenen Aktionen
+
+Auf unterstützten Geräten ist die Vibration zunächst eingeschaltet. In der Lobby **Testen** antippen. Die Einstellung bleibt im Browser für dieselbe Adresse gespeichert. Bei einer offenen Entscheidung erscheint **Du bist dran**. Lass den Spiel-Tab sichtbar und das Handy entsperrt. Nach einem Neuladen kann ein erneutes Antippen erforderlich sein. Wenn kein Signal spürbar ist, prüfe Vibration, Lautlosmodus und „Nicht stören“ in den Geräteeinstellungen. Ohne Vibrationsunterstützung bleibt der sichtbare Hinweis.
+
 ## Persönliche Einstellungen
 
 Unter **Spielregeln** können bis zu 15 Vorlagen benannt, gespeichert und geladen werden. Nach dem Laden **Übernehmen** wählen. Die zuletzt übernommenen Regeln bleiben lokal gespeichert. Beim Neustart bleibt die private Spielleitung zunächst aus. Bei aktivierter Verbindungspause setzt der Host die Runde nach der Rückkehr eines Spielers bewusst fort.
@@ -36,7 +49,7 @@ Die Kulissen und Musikstücke **Wolfswald** und **Nebelklippen** lassen sich una
 - Die Adresse muss vom Handy erreichbar sein. Bei mehreren Adaptern auf die Adresse des gemeinsamen Netzes achten. Die Adressen `localhost` und `127.0.0.1` sind nur am PC nutzbar.
 - Gastnetze und WLANs mit Geräteisolation können den Zugriff blockieren. VPNs können weitere Adressen einblenden. Bei geändertem Netzwerk die App vor der Runde neu starten.
 - Nur in einem vertrauenswürdigen privaten Netz spielen. Der Server lauscht auf IPv4 und akzeptiert lokale bzw. private Adressen. Lokales HTTP schützt Sitzungsdaten nicht vor Mitlesen im Netz. Keine Portweiterleitung einrichten.
-- Die Anzeige unter `/screen` kann auch als Zuschaueransicht verwendet werden. Die Bedienung erfordert einen zufälligen Host-Schlüssel und eine Verbindung über die lokale Loopback-Adresse. Den privaten Link geheim halten.
+- Die Anzeige unter `/screen` kann auch als Zuschaueransicht verwendet werden. Die PC-Steuerung erfordert einen zufälligen Host-Schlüssel und eine lokale Loopback-Verbindung. Für die eingeschränkte Spielleitung unter `/leitung` gibt es eine eigene Sitzung. Beide Links geheim halten.
 - Nur der Host erhält die Chronik der letzten 30 beendeten Partien. Sie enthält Datum, Dauer, Modus, Namen, Rollen, Überlebende, Gewinner, MVP, Auszeichnungen und Verlauf. Abgebrochene Partien zählen nicht. Einzelstimmen erscheinen nur bei offener Wahl. Die Chronik lässt sich im Hauptmenü löschen. Frühere Kurzfassungen aus Version 0.5 bleiben lesbar. Die Datei `rudel-history.json` liegt im Electron-Benutzerdatenordner bzw. beim direkten Serverstart im aktuellen Verzeichnis. Einstellungen und Vorlagen liegen daneben in `rudel-history.json.settings.json`. Sitzungsschlüssel werden nicht mitgespeichert.
 
 ## Entwicklung
@@ -59,6 +72,8 @@ Der Server zeigt die drei Einstiegsadressen im Terminal. Standardport ist 3000. 
 | `npm test` | Vitest für Engine, Rechte, Sitzungen und 80 simulierte Runden |
 | `npm run test:browser` | Nach dem Build mit installiertem Chrome fünf unabhängige mobile Browseransichten, öffentliche Anzeige und Steuerung. Für Edge vorher `$env:CHANNEL="msedge"` setzen |
 | `npm run test:director` | Manuelle Tischrunde, private Ergebnisse, öffentliche Ansage und Chronik |
+| `$env:MOBILE_DIRECTOR="1"; npm run test:director` | Dieselbe Partie über ein gekoppeltes Handy im Browserprofil, einschließlich erneutem Laden und Trennung |
+| `$env:TEST_BUZZ="1"; npm run test:browser` | Prüft Vibrationsaufrufe mit simulierter Browser-API, Einstellung und Aktionszuordnung |
 | `npm run test:desktop` | Nach dem Paketieren die Fenster, QR-Code, 26 lokale Audiodateien und Beenden prüfen |
 | `$env:BALANCE="1"; npm test` | Zusätzlich 8.000 Modellrunden ausführen und die CSV neu schreiben |
 
