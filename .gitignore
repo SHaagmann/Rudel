@@ -1,6 +1,7 @@
 node_modules/
 dist/
 release/
+delivery/
 *.log
 .playwright/
 .history/

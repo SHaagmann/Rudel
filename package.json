@@ -18,7 +18,7 @@
     "test:director": "node tests/director.mjs",
     "test:desktop": "node tests/desktop.mjs",
     "desktop": "npm run build && electron .",
-    "installer": "npm run build && electron-builder --win nsis --x64"
+    "installer": "npm run build && electron-builder --win nsis --x64 --publish never"
   },
   "devDependencies": {
     "@types/node": "^24",
@@ -59,6 +59,7 @@
       "signExecutable": false
     },
     "nsis": {
+      "artifactName": "Rudel-Setup-${version}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }

@@ -1,4 +1,4 @@
-# RUDEL 1.1.0
+# RUDEL
 
 [Öffentliche Browser-Demo](https://shaagmann.github.io/rudel-site/) · [Website-Repository](https://github.com/SHaagmann/rudel-site)
 
@@ -6,7 +6,7 @@ Ein lokales Werwolf-Spiel für 5–20 Personen. RUDEL läuft auf einem Windows-P
 
 ## Erste Runde
 
-1. **Rudel-Setup-1.1.0.exe** auf dem Windows-PC (x64) ausführen und Rudel starten. Dieser Windows-Build hat keine digitale Signatur.
+1. Den **Windows-Installer** aus dem [aktuellen Release](https://github.com/SHaagmann/Rudel/releases/latest) auf einem Windows-PC (x64) ausführen und RUDEL starten. Der Signaturstatus steht in den Release-Hinweisen.
 2. **Lobby öffnen**. Unter **Netzwerk & Hilfe** die zum WLAN passende IPv4-Adresse auswählen. Falls die Firewall fragt, den Zugriff nur im privaten Netzwerk erlauben.
 3. **Dorfplatz öffnen**. Dieses zweite Fenster auf den Fernseher oder Beamer ziehen. Mit F11 oder dem Vollbildsymbol vergrößern. Dort **Ton aktivieren**. 20 deutsche Ansagen sind enthalten. Bei fehlender Aufnahme kann eine lokale deutsche Systemstimme einspringen. Untertitel sind voreingestellt.
 4. Alle verbinden sich mit demselben WLAN, scannen den QR-Code und wählen Namen und Tierzeichen. Die Person am PC spielt ebenfalls über ihr eigenes Handy mit. Die private Steuerung bleibt auf dem PC.
@@ -54,6 +54,8 @@ Die Kulissen und Musikstücke **Wolfswald** und **Nebelklippen** lassen sich una
 
 ## Entwicklung
 
+[Windows-Builds und Releases](https://github.com/SHaagmann/Rudel/actions/workflows/windows.yml) · [Anleitung zur Veröffentlichung und Signierung](docs/release.md)
+
 Node.js ab 22.12, npm und für den Installer Windows x64. Getestet mit Node.js 24.13. Die erste Einrichtung und das erstmalige Paketieren laden Abhängigkeiten und Build-Werkzeuge.
 
 ```powershell
@@ -87,4 +89,4 @@ Die Zustandsprojektionen sind getrennt. Im Automatikmodus erhält jede Person ih
 
 ## Stand der Erprobung
 
-[Testprotokoll und Balancing](docs/tests.md) · [Simulation als CSV](docs/simulation.csv). Die Tests umfassen eine Android-WebView im Emulator und iPhone-Browserprofile in WebKit. Ein Test auf physischen Handys sowie eine Neuinstallation auf einem frisch aufgesetzten Windows-System stehen aus. Der Installer ist nicht digital signiert.
+[Testprotokoll und Balancing](docs/tests.md) · [Simulation als CSV](docs/simulation.csv). Die Tests umfassen eine Android-WebView im Emulator und iPhone-Browserprofile in WebKit. Ein Test auf physischen Handys sowie eine Neuinstallation auf einem frisch aufgesetzten Windows-System stehen aus.

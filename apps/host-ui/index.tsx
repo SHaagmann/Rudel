@@ -480,7 +480,9 @@ export function Host({
         </section>
       ) : lobby ? (
         <>
-          <div className="eyebrow">Private Steuerung · 1.1.0</div>
+          <div className="eyebrow">
+            Private Steuerung · {import.meta.env.VITE_RUDEL_VERSION}
+          </div>
           <div className="row">
             <h1>Lobby</h1>
             {!remote && (
