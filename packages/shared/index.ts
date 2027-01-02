@@ -213,7 +213,27 @@ export const joinSchema = z.strictObject({
     .min(0)
     .max(avatars.length - 1),
 });
+export const speechSchema = z.strictObject({
+  turn: z.number().int(),
+  kind: z.enum(["accuse", "defend", "vision"]),
+  target,
+});
+export type Speech = z.infer<typeof speechSchema>;
+export type Statement = { id: string; text: string };
 export const hostSchema = z.discriminatedUnion("cmd", [
+  z.strictObject({ cmd: z.literal("addBot") }),
+  z.strictObject({
+    cmd: z.literal("bots"),
+    total: z.number().int().min(0).max(20),
+  }),
+  z.strictObject({
+    cmd: z.literal("solo"),
+    turn: z.number().int(),
+    role: z.enum(Object.keys(roles) as [Role, ...Role[]]).optional(),
+  }),
+  z.strictObject({ cmd: z.literal("soloAct"), action: actionSchema }),
+  z.strictObject({ cmd: z.literal("speak"), id: target, speech: speechSchema }),
+  z.strictObject({ cmd: z.literal("finishSolo"), turn: z.number().int() }),
   z.strictObject({ cmd: z.enum(["pairPhone", "unpairPhone"]) }),
   z.strictObject({ cmd: z.literal("seat"), ...joinSchema.shape }),
   z.strictObject({ cmd: z.literal("play"), id: target, action: actionSchema }),
@@ -262,6 +282,7 @@ export type Person = {
   alive: boolean;
   online: boolean;
   table?: boolean;
+  bot?: boolean;
   ready: boolean;
   role?: Role;
 };
@@ -276,6 +297,8 @@ export type PrivateView = {
   sent?: string;
 };
 export type PublicView = {
+  debate?: Statement[];
+  speakers?: string[];
   announcement?: string;
   mvp?: string;
   phase: Phase;
@@ -298,7 +321,14 @@ export type RecordView = {
   mvp?: string;
   duration?: number;
   log?: string[];
-  roster?: { name: string; role: Role; alive: boolean; won: boolean }[];
+  roster?: {
+    name: string;
+    role: Role;
+    alive: boolean;
+    won: boolean;
+    bot?: boolean;
+  }[];
+  solo?: boolean;
   date: string;
   winner: string;
   nights: number;
@@ -315,6 +345,7 @@ export type DirectorView = {
 };
 export type Profile = { name: string; rules: Rules };
 export type AdminView = {
+  solo?: PrivateView;
   phone?: {
     connected: boolean;
     paired: boolean;
@@ -330,6 +361,7 @@ export type AdminView = {
 export type Reply = { error?: string; token?: string };
 export type Ack = (result: Reply) => void;
 export interface ClientEvents {
+  speak: (request: Speech, ack: Ack) => void;
   join: (request: z.infer<typeof joinSchema>, ack: Ack) => void;
   act: (request: Action, ack: Ack) => void;
   control: (request: Command, ack: Ack) => void;

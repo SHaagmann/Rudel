@@ -9,6 +9,7 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import { Actions, labels } from "../player-ui";
+import { Council } from "../../packages/ui/council";
 import {
   phases,
   roles,
@@ -122,6 +123,7 @@ function Table({ s, send }: Props) {
           {s.people.map((p) => (
             <label key={p.id} className="assign">
               {p.name}
+              {p.bot ? " (Bot)" : ""}
               <select
                 value={cards[p.id] ?? "villager"}
                 onChange={(e) =>
@@ -189,7 +191,9 @@ export function Director({ s, send, view }: { view: DirectorView } & Props) {
     return () => document.removeEventListener("visibilitychange", hide);
   }, []);
   const name = (id?: string) => s.people.find((p) => p.id === id)?.name;
-  const pending = view.members.filter((m) => m.options.length);
+  const pending = view.members.filter(
+    (m) => m.options.length && !s.people.find((p) => p.id === m.id)?.bot,
+  );
   const member =
     view.members.find((m) => m.id === active) ?? pending[0] ?? view.members[0];
   const next = () => send({ cmd: "next", turn: s.turn });
@@ -237,6 +241,20 @@ export function Director({ s, send, view }: { view: DirectorView } & Props) {
           )}
         </div>
       </div>
+      {s.debate && (
+        <section className="panel">
+          <Council
+            key={s.turn + member.id}
+            s={s}
+            id={
+              open && s.people.find((p) => p.id === member.id)?.table
+                ? member.id
+                : undefined
+            }
+            speak={(speech) => send({ cmd: "speak", id: member.id, speech })}
+          />
+        </section>
+      )}
       <form
         className="seats"
         onSubmit={(e) => {
@@ -293,11 +311,13 @@ export function Director({ s, send, view }: { view: DirectorView } & Props) {
                         {roles[m.role!][0]} ·{" "}
                         {!p.alive
                           ? "Ausgeschieden"
-                          : p.table
-                            ? "Tisch"
-                            : p.online
-                              ? "Online"
-                              : "Offline"}
+                          : p.bot
+                            ? "Bot"
+                            : p.table
+                              ? "Tisch"
+                              : p.online
+                                ? "Online"
+                                : "Offline"}
                       </small>
                     </span>
                     {m.sent ? (
@@ -326,6 +346,9 @@ export function Director({ s, send, view }: { view: DirectorView } & Props) {
                   {member.kind ? labels[member.kind] + " · " : ""}
                   {member.sent}
                 </p>
+              ) : s.people.find((p) => p.id === member.id)?.bot &&
+                member.options.length > 0 ? (
+                <p>Der Bot wartet auf die Wahl des Rudels.</p>
               ) : (
                 member.options.length > 0 && (
                   <Actions

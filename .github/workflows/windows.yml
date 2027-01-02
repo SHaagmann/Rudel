@@ -34,6 +34,7 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
       - run: npm run test:desktop
+      - run: npm run test:bots
       - run: npm run test:browser
         env:
           TEST_BUZZ: "1"

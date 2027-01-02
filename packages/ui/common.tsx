@@ -102,6 +102,7 @@ export function Roster({
             {p.role ? <Portrait role={p.role} /> : <Avatar i={p.avatar} />}
             <div className="grow">
               {p.name}
+              {p.bot && <small className="gold">Bot</small>}
               {p.table && <small>Am Tisch</small>}
               {p.role && <small>{roles[p.role][0]}</small>}
               {!p.online && (

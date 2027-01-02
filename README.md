@@ -2,7 +2,23 @@
 
 [Öffentliche Browser-Demo](https://shaagmann.github.io/rudel-site/) · [Website-Repository](https://github.com/SHaagmann/rudel-site)
 
-Ein lokales Werwolf-Spiel für 5–20 Personen. RUDEL läuft auf einem Windows-PC und moderiert auf Wunsch automatisch. Bei manueller Spielleitung kann eine zusätzliche Person die Runde am PC oder Handy leiten. Gespräche finden im Raum statt. Nach der Installation benötigt das Spiel keinen Internetzugang.
+RUDEL ist ein lokales Werwolf-Spiel für einen Windows-PC. Spiele alleine gegen acht Bots oder besetzt gemeinsam 5–20 Plätze mit Menschen und Bots. RUDEL moderiert auf Wunsch automatisch. Bei manueller Spielleitung kann eine zusätzliche Person die Runde am PC oder Handy leiten. Nach der Installation benötigt das Spiel keinen Internetzugang.
+
+## Alleine spielen
+
+Wähle im Hauptmenü **Alleine spielen**. Ziehe eine zufällige Rolle oder wähle eine der zwölf Karten und klicke auf **Solorunde starten**. Du spielst als Robin direkt am PC. Mit dir sind acht Bots im Dorf. Zwei der neun Rollen gehören anfangs zum Rudel.
+
+Bestätige die Karte mit **Nacht beginnen**. Das Spiel hält für deine Entscheidungen und die Ergebnisse an. Die Bots führen ihre Aktionen selbst aus. Deine Rolle und Hinweise findest du in der privaten Seitenleiste. Nach dem Ausscheiden kannst du weiter zuschauen oder **Direkt zur Auflösung** wählen. Ein letzter Schuss des Jägers bleibt dir dabei erhalten.
+
+Du brauchst weder Handy noch Zeitlimit. Starte die Solorunde mit leerer Lobby und ohne gekoppelte Spielleitung. Die Solorunde verändert die Einstellungen der normalen Lobby nicht.
+
+## Mit Bots auffüllen
+
+1. Öffnet die **Lobby** und lasst zuerst die Menschen beitreten. In einer manuell geleiteten Runde könnt ihr auch Plätze ohne Handy hinzufügen.
+2. Wählt unter **Bots** die gewünschte Gesamtzahl und klickt auf **Auffüllen**. Bei drei Menschen und neun Plätzen kommen sechs Bots dazu. **+ Bot** ergänzt einen einzelnen Platz. Über das Kreuz am Namen oder **Bots entfernen** könnt ihr vor dem Start einzelne oder alle Bots entfernen. Die gekoppelte Handy-Spielleitung hat dieselben Möglichkeiten.
+3. Startet die Partie wie gewohnt. Bots erhalten eigene Karten, führen Nachtaktionen aus und stimmen selbstständig ab. Sie bleiben bei einer Revanche in der Lobby. In der Chronik sind sie gekennzeichnet und zählen nicht zur persönlichen Namensstatistik.
+
+Wenn noch Bots leben, kannst du in der Dorfversammlung einmal pro Tag eine andere Person anklagen, verteidigen oder als angeblicher Seher beschuldigen. Wähle dafür die Person und eine der drei Aussagen. Für einen Tischplatz kann die Spielleitung den Beitrag bei eingeblendeten Rollen eintragen. Das Gespräch im Raum hören die Bots nicht. Sie reagieren auf diese Auswahlen, eigene Erkenntnisse und offene Stimmen. Auch Wölfe können bluffen.
 
 ## Erste Runde
 
@@ -74,6 +90,7 @@ Der Server zeigt die drei Einstiegsadressen im Terminal. Standardport ist 3000. 
 | `npm test` | Vitest für Engine, Rechte, Sitzungen und 80 simulierte Runden |
 | `npm run test:browser` | Nach dem Build mit installiertem Chrome fünf unabhängige mobile Browseransichten, öffentliche Anzeige und Steuerung. Für Edge vorher `$env:CHANNEL="msedge"` setzen |
 | `npm run test:director` | Manuelle Tischrunde, private Ergebnisse, öffentliche Ansage und Chronik |
+| `npm run test:bots` | Solorunde, Handy-Spielleitung, gemischte Jagd, Diskussion und Abstimmung |
 | `$env:MOBILE_DIRECTOR="1"; npm run test:director` | Dieselbe Partie über ein gekoppeltes Handy im Browserprofil, einschließlich erneutem Laden und Trennung |
 | `$env:TEST_BUZZ="1"; npm run test:browser` | Prüft Vibrationsaufrufe mit simulierter Browser-API, Einstellung und Aktionszuordnung |
 | `npm run test:desktop` | Nach dem Paketieren die Fenster, QR-Code, 26 lokale Audiodateien und Beenden prüfen |

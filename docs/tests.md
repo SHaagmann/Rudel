@@ -1,4 +1,11 @@
-# Prüfprotokoll für RUDEL 1.1.0
+# Prüfprotokoll für RUDEL
+
+## Änderungen in 1.2.0
+
+- `tests/bots.test.ts` spielt 1.200 Solorunden mit allen zwölf Rollen und 80 gemischte Partien über die fünf Regelmodi und alle Dorfgrößen. Weitere Fälle prüfen die gemeinsame Jagd, Pause, geheime Stimmen und die Verteilung der Eingaberechte.
+- `tests/server.test.ts` prüft, dass nur die private PC-Steuerung die Solokarte erhält, dass eine belegte Lobby geschützt bleibt und dass nach der Solorunde die ursprünglichen Einstellungen wieder gelten.
+- `npm run test:bots` spielt am PC eine Solorunde inklusive Neuladen und kombiniert anschließend einen Handyspieler, einen Tischplatz und vier Bots mit einer gekoppelten Spielleitung im mobilen Browserprofil. Der Test umfasst die gemeinsame Jagd, die Dorfversammlung und die Abstimmung.
+- `npm run test:desktop` öffnet zusätzlich im Windows-Paket eine Solorunde als Seher und prüft das Ergebnis der ersten Untersuchung.
 
 ## Änderungen in 1.1.0
 

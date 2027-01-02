@@ -5,6 +5,7 @@ import "@fontsource/cinzel/latin-700.css";
 import "@fontsource/figtree/latin-500.css";
 import "@fontsource/figtree/latin-700.css";
 import "../packages/ui/style.css";
+import "../packages/ui/bots.css";
 import type {
   ClientEvents,
   ServerEvents,
@@ -39,6 +40,7 @@ const socket: Socket<ServerEvents, ClientEvents> = io({
   auth: (cb) => cb(auth()),
 });
 const errors: Record<string, string> = {
+  SOLO: "Die Solorunde braucht eine freie Lobby. Entferne zuerst Mitspieler und trenne eine gekoppelte Spielleitung.",
   TISCH:
     "Entferne zuerst alle Plätze ohne Handy oder bleibe in der Spielleitung.",
   KARTEN:
@@ -148,6 +150,7 @@ function App() {
         <Player
           s={s}
           me={me}
+          speak={(speech) => socket.emit("speak", speech, done)}
           act={(r) => socket.emit("act", r, done)}
           join={(r) => socket.emit("join", r, done)}
         />

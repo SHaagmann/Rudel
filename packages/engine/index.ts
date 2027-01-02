@@ -13,8 +13,10 @@ import {
   type PublicView,
   type Role,
   type Rules,
+  type Speech,
 } from "../shared";
 import { deck } from "./deck";
+import { BotCouncil } from "./bots";
 
 type Player = {
   id: string;
@@ -28,6 +30,7 @@ type Player = {
   suspicions: number;
   attacks: number;
   table: boolean;
+  bot: boolean;
   accused: number;
   escaped: number;
   saves: number;
@@ -73,7 +76,11 @@ export class Game {
   private afterNight = false;
   private foolWon = false;
   private secrets: string[] = [];
-  constructor(private readonly random: () => number = Math.random) {}
+  private council: BotCouncil;
+  solo?: string;
+  constructor(private readonly random: () => number = Math.random) {
+    this.council = new BotCouncil(random);
+  }
   get living() {
     return this.players.filter((p) => p.alive);
   }
@@ -86,7 +93,7 @@ export class Game {
   private name(id: string) {
     return this.find(id).name;
   }
-  join(id: string, name: string, avatar: number, table = false) {
+  join(id: string, name: string, avatar: number, table = false, bot = false) {
     if (table && !this.rules.director) throw Error("VERBOTEN");
     if (this.phase !== "lobby" || this.players.length >= 20)
       throw Error("LOBBY_ZU");
@@ -108,11 +115,100 @@ export class Game {
       suspicions: 0,
       attacks: 0,
       table,
+      bot,
       accused: 0,
       escaped: 0,
       saves: 0,
       correct: 0,
     });
+  }
+  fill(total: number) {
+    if (this.phase !== "lobby") throw Error("PHASE");
+    if (!Number.isInteger(total) || total < 0 || total > 20)
+      throw Error("SPIELERZAHL");
+    const names = [
+      "Mila",
+      "Finn",
+      "Lina",
+      "Tom",
+      "Nora",
+      "Juri",
+      "Alva",
+      "Ben",
+      "Ida",
+      "Emil",
+      "Lea",
+      "Oskar",
+      "Tilda",
+      "Paul",
+      "Ada",
+      "Lukas",
+      "Mira",
+      "Theo",
+      "Ella",
+      "Max",
+    ];
+    // A concurrent phone join must never evict a seat during a fill request.
+    if (total === 0) this.players = this.players.filter((p) => !p.bot);
+    while (this.players.length < total) {
+      const i = names.findIndex(
+        (n) =>
+          !this.players.some((p) => p.name.toLowerCase() === n.toLowerCase()),
+      );
+      const avatar = Array.from(
+        { length: 16 },
+        (_, a) => (a + i + 1) % 16,
+      ).find((a) => !this.players.some((p) => p.avatar === a));
+      this.join("bot-" + i, names[i], avatar ?? (i + 1) % 16, false, true);
+    }
+  }
+  startSolo(now: number, choice?: Role) {
+    if (this.phase !== "lobby" || this.players.length) throw Error("PHASE");
+    const all = Object.keys(roles) as Role[];
+    const role = choice ?? all[Math.floor(this.random() * all.length)];
+    const extra: Rules["extra"] = ["seer", "witch", "hunter", "guard"];
+    if (role === "alpha") extra.push(role);
+    else if (role !== "villager" && role !== "wolf" && !extra.includes(role))
+      extra[3] = role;
+    this.rules = {
+      ...preset(),
+      mode: "Eigene Regeln",
+      wolves: 2,
+      extra,
+      open: true,
+      manual: true,
+      theme: this.rules.theme,
+      musicTheme: this.rules.musicTheme,
+      music: this.rules.music,
+      fx: this.rules.fx,
+      speech: this.rules.speech,
+    };
+    this.solo = "solo";
+    this.join(this.solo, "Robin", 0);
+    this.fill(9);
+    this.start(now, undefined, role);
+    this.message = "Lies deine Rolle und bestätige, wenn du bereit bist.";
+  }
+  nextSolo(now: number, finish = false) {
+    if (
+      !this.solo ||
+      this.paused ||
+      this.phase === "end" ||
+      this.personal(this.solo).options.length ||
+      (finish && this.find(this.solo).alive)
+    )
+      throw Error("UNGÜLTIGE_AKTION");
+    // Stay on public results and every pending human choice, including the
+    // hunter's last shot. An eliminated player can also watch one day at a time.
+    for (let i = 0; i < 200; i++) {
+      this.advance(now);
+      if (
+        this.winner ||
+        this.personal(this.solo).options.length ||
+        (!finish && ["dawn", "talk", "runoff", "verdict"].includes(this.phase))
+      )
+        return;
+    }
   }
   reset() {
     if (this.phase !== "end") throw Error("PHASE");
@@ -122,11 +218,11 @@ export class Game {
       rules: this.rules,
     });
     for (const p of group) {
-      this.join(p.id, p.name, p.avatar, p.table);
+      this.join(p.id, p.name, p.avatar, p.table, p.bot);
       this.find(p.id).online = p.online;
     }
   }
-  start(now: number, cards?: { id: string; role: Role }[]) {
+  start(now: number, cards?: { id: string; role: Role }[], soloRole?: Role) {
     if (this.phase !== "lobby") throw Error("PHASE");
     if (!this.rules.director && this.players.some((p) => p.table))
       throw Error("TISCH");
@@ -156,6 +252,11 @@ export class Game {
       deck(custom, dealt.length, this.random);
       this.rules = custom;
     } else dealt = deck(this.rules, this.players.length, this.random);
+    if (soloRole) {
+      const i = dealt.indexOf(soloRole);
+      if (!this.solo || i < 0) throw Error("KARTEN");
+      [dealt[0], dealt[i]] = [dealt[i], dealt[0]];
+    }
     this.players.forEach((p, i) => (p.role = dealt[i]));
     this.startedAt = now;
     this.enter(
@@ -206,6 +307,69 @@ export class Game {
     this.deadline = now + seconds * 1000;
     this.message = message;
     this.actions.clear();
+    if (!this.players.some((p) => p.bot)) return;
+    if (phase === "talk")
+      this.council.discuss(
+        this.players,
+        (id) => this.friends(id),
+        (id) => isWolf(this.find(id).role),
+      );
+    this.playBots();
+  }
+  private friends(id: string) {
+    const pack = isWolf(this.find(id).role);
+    return this.players
+      .filter(
+        (p) =>
+          p.id !== id &&
+          ((pack && isWolf(p.role)) ||
+            (this.lovers.includes(id) && this.lovers.includes(p.id))),
+      )
+      .map((p) => p.id);
+  }
+  private playBots(force = false) {
+    // Give the human wolves time to agree. Resolve their visible pack votes
+    // before bot wolves act, even when the host advances early.
+    if (
+      this.phase === "hunt" &&
+      !force &&
+      this.living.some((p) => !p.bot && this.options(p).length)
+    )
+      return;
+    const votes =
+      this.phase === "hunt"
+        ? leaders([...this.actions.values()].flatMap((a) => a.ids)).top
+        : [];
+    let prey: string | undefined = votes.length
+      ? votes[Math.floor(this.random() * votes.length)]
+      : undefined;
+    for (const bot of this.players) {
+      if (!bot.bot) continue;
+      const options = this.options(bot);
+      if (!options.length) continue;
+      const choice = this.council.decide(
+        bot.id,
+        options,
+        this.turn,
+        this.night,
+        this.friends(bot.id),
+        prey,
+        this.solo,
+      );
+      this.applyAction(bot, choice);
+      if (this.phase === "hunt") prey = choice.ids[0];
+    }
+  }
+  speak(id: string, speech: Speech, now: number) {
+    if (
+      this.phase !== "talk" ||
+      this.turn !== speech.turn ||
+      this.paused ||
+      (!this.solo && !this.rules.director && !this.left(now))
+    )
+      throw Error("ABGELAUFEN");
+    if (!this.living.some((p) => p.bot)) throw Error("VERBOTEN");
+    this.council.speak(this.players, id, speech);
   }
   private options(p: Player): Option[] {
     if (this.actions.has(p.id)) return [];
@@ -267,13 +431,19 @@ export class Game {
   }
   act(id: string, a: Action, now: number) {
     const p = this.find(id);
+    if (p?.bot) throw Error("VERBOTEN");
     if (
       !p ||
       a.turn !== this.turn ||
       this.paused ||
-      (!this.rules.director && !this.left(now))
+      (!this.solo && !this.rules.director && !this.left(now))
     )
       throw Error("ABGELAUFEN");
+    this.applyAction(p, a);
+    if (this.phase === "hunt" && this.players.some((p) => p.bot))
+      this.playBots();
+  }
+  private applyAction(p: Player, a: Action) {
     const opt = this.options(p).find((o) => o.kind === a.kind);
     if (
       !opt ||
@@ -300,6 +470,7 @@ export class Game {
     }
     if (a.kind === "inspect") {
       const hit = isWolf(this.find(a.ids[0]).role);
+      if (p.bot) this.council.observe(p.id, a.ids[0], hit);
       if (hit) p.hits++;
       p.notes.push(
         "Nacht " +
@@ -406,8 +577,15 @@ export class Game {
       announcement: this.announcement,
       mvp: this.mvp,
       left: this.left(now),
+      ...(phase === "talk" && this.living.some((p) => p.bot)
+        ? {
+            debate: [...this.council.debate],
+            speakers: [...this.council.speakers],
+          }
+        : {}),
       people: this.players.map(
-        ({ id, name, avatar, online, alive, role, table }) => ({
+        ({ id, name, avatar, online, alive, role, table, bot }) => ({
+          ...(bot ? { bot } : {}),
           table,
           id,
           name,
@@ -555,7 +733,9 @@ export class Game {
     this.tally = ranked.map(([id, n]) => this.name(id) + " · " + n);
     if (marked) this.tally.push("Rabenstimme für " + this.name(marked));
     for (const [id, n] of ranked) this.find(id).accused += n;
+    this.council.ballots = [];
     if (this.rules.open && this.event !== "Geheime Wahl") {
+      this.council.ballots = votes.map(([id, a]) => ({ id, target: a.ids[0] }));
       for (const [id, a] of votes)
         if (!isWolf(this.find(a.ids[0]).role)) this.find(id).suspicions++;
         else this.find(id).correct++;
@@ -689,7 +869,9 @@ export class Game {
       awards: [...this.awards],
       log: [...this.history],
       mvp: this.mvp,
-      roster: this.players.map(({ name, role, alive }) => ({
+      ...(this.solo ? { solo: true } : {}),
+      roster: this.players.map(({ name, role, alive, bot }) => ({
+        ...(bot ? { bot } : {}),
         name,
         role,
         alive,
@@ -734,9 +916,11 @@ export class Game {
       "vote",
       now,
       this.rules.vote,
-      this.rules.director
-        ? "Wählt, wer das Dorf verlassen muss."
-        : "Wählt auf eurem Handy, wer das Dorf verlassen muss.",
+      this.solo
+        ? "Wer muss das Dorf verlassen?"
+        : this.rules.director
+          ? "Wählt, wer das Dorf verlassen muss."
+          : "Wählt auf eurem Handy, wer das Dorf verlassen muss.",
     );
   }
   advance(now: number) {
@@ -770,6 +954,7 @@ export class Game {
         this.protectedId = this.target("protect");
         return this.hunt(now);
       case "hunt":
+        if (this.players.some((p) => p.bot)) this.playBots(true);
         this.resolveHunt();
         if (this.has("witch"))
           return this.enter(

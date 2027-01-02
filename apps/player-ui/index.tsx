@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { Council } from "../../packages/ui/council";
 import {
   ChevronRight,
   Eye,
@@ -21,6 +22,7 @@ import {
   roles,
   type Action,
   type Choice,
+  type Speech,
   type PrivateView,
   type PublicView,
 } from "../../packages/shared";
@@ -29,6 +31,7 @@ type Props = {
   me?: PrivateView;
   join: (r: { name: string; avatar: number }) => void;
   act: (a: Action) => void;
+  speak: (speech: Speech) => void;
 };
 export const labels: Record<Choice, string> = {
   mark: "Rabenstimme vergeben",
@@ -167,6 +170,7 @@ export function Actions({
             >
               <Avatar i={p.avatar} />
               {p.name}
+              {p.bot && <small>Bot</small>}
               {ids.includes(p.id) && <Check size={18} />}
             </button>
           ))}
@@ -262,7 +266,7 @@ function AlertControl({ pending, lobby }: { pending: string; lobby: boolean }) {
     </div>
   );
 }
-export function Player({ s, me, join, act }: Props) {
+export function Player({ s, me, join, act, speak }: Props) {
   const [show, reveal] = useState(false);
   const self = s.people.find((p) => p.id === me?.id);
   const pending =
@@ -330,6 +334,7 @@ export function Player({ s, me, join, act }: Props) {
               <section className="panel stack">
                 <h3>{phases[s.phase]}</h3>
                 <div>{s.message}</div>
+                <Council key={s.turn} s={s} id={self.id} speak={speak} />
                 {!self.alive && (
                   <strong>Ausgeschieden · Du schaust jetzt zu.</strong>
                 )}

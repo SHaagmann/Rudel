@@ -7,6 +7,7 @@ import { Server } from "socket.io";
 import { Game } from "../../packages/engine";
 import {
   actionSchema,
+  speechSchema,
   hostSchema,
   joinSchema,
   rulesSchema,
@@ -39,7 +40,9 @@ export async function serve({
   file = "",
 } = {}) {
   const http = Fastify();
-  const game = new Game(() => randomInt(0x1000000) / 0x1000000);
+  const random = () => randomInt(0x1000000) / 0x1000000;
+  const lobby = new Game(random);
+  let game = lobby;
   const adminKey = secret(),
     sessions = new Map<string, string>(),
     active = new Map<string, string>();
@@ -140,6 +143,7 @@ export async function serve({
     for (const s of io.sockets.sockets.values()) {
       if (s.data.admin)
         s.emit("admin", {
+          solo: game.solo ? game.personal(game.solo) : undefined,
           addresses,
           history,
           profiles,
@@ -226,6 +230,13 @@ export async function serve({
         return { token };
       }),
     );
+    s.on("speak", (raw, ack) =>
+      handle(ack, () => {
+        if (!s.data.player) throw Error("VERBOTEN");
+        game.speak(s.data.player, speechSchema.parse(raw), Date.now());
+        return {};
+      }),
+    );
     s.on("act", (raw, ack) =>
       handle(ack, () => {
         if (!s.data.player) throw Error("VERBOTEN");
@@ -244,6 +255,9 @@ export async function serve({
           remote &&
           ![
             "seat",
+            "bots",
+            "addBot",
+            "speak",
             "deal",
             "play",
             "announce",
@@ -259,7 +273,54 @@ export async function serve({
         )
           throw Error("VERBOTEN");
         if ("turn" in req && req.turn !== game.turn) throw Error("ABGELAUFEN");
+        if (
+          game.solo &&
+          !["next", "soloAct", "finishSolo", "speak", "stop", "reset"].includes(
+            req.cmd,
+          )
+        )
+          throw Error("VERBOTEN");
         switch (req.cmd) {
+          case "addBot":
+            game.fill(game.players.length + 1);
+            break;
+          case "bots":
+            game.fill(req.total);
+            break;
+          case "solo": {
+            if (
+              game.phase !== "lobby" ||
+              game.players.some((p) => !p.bot) ||
+              phoneKey ||
+              invite
+            )
+              throw Error("SOLO");
+            const solo = new Game(random);
+            solo.turn = lobby.turn;
+            solo.rules = lobby.rules;
+            solo.startSolo(now, req.role);
+            game = solo;
+            break;
+          }
+          case "soloAct":
+            if (!game.solo) throw Error("VERBOTEN");
+            game.act(game.solo, req.action, now);
+            game.nextSolo(now);
+            break;
+          case "finishSolo":
+            game.nextSolo(now, true);
+            break;
+          case "speak":
+            if (
+              game.solo !== req.id &&
+              !(
+                game.rules.director &&
+                game.players.some((p) => p.table && p.id === req.id)
+              )
+            )
+              throw Error("VERBOTEN");
+            game.speak(req.id, req.speech, now);
+            break;
           case "pairPhone":
             if (!game.rules.director) throw Error("VERBOTEN");
             unpair();
@@ -337,13 +398,18 @@ export async function serve({
             game.pause(now, false);
             break;
           case "next":
-            game.advance(now);
+            if (game.solo) game.nextSolo(now);
+            else game.advance(now);
             break;
           case "stop":
             game.stop(now);
             break;
           case "reset":
-            game.reset();
+            if (game.solo) {
+              if (game.phase !== "end") throw Error("PHASE");
+              lobby.turn = game.turn + 1;
+              game = lobby;
+            } else game.reset();
         }
         return {};
       }),

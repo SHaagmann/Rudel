@@ -18,6 +18,7 @@ import {
   Clock,
   Radio,
   Smartphone,
+  Bot,
 } from "lucide-react";
 import { Brand, Result, Roster, Timer } from "../../packages/ui/common";
 import {
@@ -30,6 +31,8 @@ import { Mode, Director } from "./director";
 import { Archive } from "./archive";
 import { recording } from "./narration";
 import { Settings } from "./settings";
+import { BotSeats, SoloSetup, SoloRound } from "./bots";
+import { Council } from "../../packages/ui/council";
 
 function Lobby({
   s,
@@ -97,6 +100,7 @@ function Lobby({
             </b>
           )
         )}
+        {send && <BotSeats s={s} send={send} />}
         <Roster
           s={s}
           kick={send ? (id) => send({ cmd: "kick", id }) : undefined}
@@ -177,6 +181,11 @@ function Stage({ s }: { s: PublicView }) {
           </div>
         )}
       </section>
+      {s.debate && (
+        <div className="panel">
+          <Council s={s} />
+        </div>
+      )}
       {s.phase === "end" ? <Result s={s} /> : <Roster s={s} />}
     </>
   );
@@ -387,6 +396,7 @@ function PairPhone({
 }
 export function Host({
   s,
+  solo,
   phone,
   remote,
   addresses,
@@ -403,6 +413,7 @@ export function Host({
   const [menu, home] = useState(
       !remote && s.phase === "lobby" && s.people.length === 0,
     ),
+    [setup, chooseSolo] = useState(false),
     [settings, open] = useState(false),
     [log, archive] = useState(false),
     [ending, confirm] = useState(false);
@@ -423,7 +434,7 @@ export function Host({
           <span className="status">
             <i className="dot" /> {remote ? "Spielleitung" : "Server online"}
           </span>
-          {!remote && (!menu || !lobby) && display}
+          {solo ? <Sound s={s} /> : !remote && (!menu || !lobby) && display}
         </div>
       </header>
       {phone && s.rules.director && (!menu || !lobby) && (
@@ -434,7 +445,25 @@ export function Host({
           Lokale Daten konnten nicht gelesen oder gespeichert werden.
         </p>
       )}
-      {menu && lobby ? (
+      {solo ? (
+        <SoloRound
+          s={s}
+          send={send}
+          me={solo}
+          back={() => {
+            home(true);
+            chooseSolo(false);
+            control("reset");
+          }}
+        />
+      ) : menu && lobby && setup ? (
+        <SoloSetup
+          s={s}
+          send={send}
+          back={() => chooseSolo(false)}
+          paired={!!(phone?.paired || phone?.invite)}
+        />
+      ) : menu && lobby ? (
         <section className="intro">
           <div className="eyebrow">
             <span /> Werwolf für zu Hause
@@ -448,7 +477,7 @@ export function Host({
           <div className="meta">
             <span>
               <Users />
-              5–20 Personen
+              1–20 Personen
             </span>
             <span>
               <Clock />
@@ -462,6 +491,9 @@ export function Host({
           <div className="stack">
             <button className="primary" onClick={() => home(false)}>
               Lobby öffnen <ChevronRight />
+            </button>
+            <button onClick={() => chooseSolo(true)}>
+              <Bot /> Alleine spielen
             </button>
             <button onClick={() => open(true)}>
               <Settings2 /> Spielregeln

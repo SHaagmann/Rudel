@@ -19,6 +19,7 @@ export function Archive({
   for (const h of history) {
     factions.set(h.winner, (factions.get(h.winner) ?? 0) + 1);
     for (const p of h.roster ?? []) {
+      if (p.bot) continue;
       const entry = totals.get(p.name) ?? { played: 0, won: 0, alive: 0 };
       entry.played++;
       entry.won += Number(p.won);
@@ -89,7 +90,7 @@ export function Archive({
               <details key={h.date + i}>
                 <summary>
                   {new Date(h.date).toLocaleString("de-DE")} · {h.winner} ·{" "}
-                  {h.players} Personen
+                  {h.solo ? "Solorunde" : h.players + " Plätze"}
                 </summary>
                 <p>
                   {h.mode} · {h.nights} Nächte{" "}
@@ -103,7 +104,9 @@ export function Archive({
                 {h.mvp && <b className="gold">MVP · {h.mvp}</b>}
                 {h.roster?.map((p) => (
                   <p key={p.name}>
-                    {p.name} · {roles[p.role][0]} {p.won ? " · Sieg" : ""}
+                    {p.name}
+                    {p.bot ? " (Bot)" : ""} · {roles[p.role][0]}{" "}
+                    {p.won ? " · Sieg" : ""}
                   </p>
                 ))}
                 {h.awards.map((a) => (

@@ -19,6 +19,20 @@ try {
     external.push(url.hostname);
     return route.abort();
   });
+  await win.getByRole("button", { name: "Alleine spielen" }).click();
+  await win.getByRole("button", { name: "Seher", exact: true }).click();
+  await win.getByText("Solorunde starten").click();
+  await win.getByText("Nacht beginnen").click();
+  await win.locator(".choices button").first().click();
+  await win.getByText("Auswahl bestätigen").click();
+  await win.locator(".soloNotes .note").first().waitFor();
+  assert.equal(await win.locator(".roster .person").count(), 9);
+  await win.getByText("Runde beenden").click();
+  await win.getByText("Ja, beenden").click();
+  await win.getByText("Zurück zum Hauptmenü").click();
+  console.log(
+    "Solorunde im Windows-Paket mit acht Bots und privater Seher-Aktion bestanden",
+  );
   await win.getByText("Lobby öffnen").click();
   const second = app.waitForEvent("window", { timeout: 8000 });
   await win.getByText("Dorfplatz öffnen").click();

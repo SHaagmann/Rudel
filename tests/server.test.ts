@@ -103,6 +103,54 @@ it("koppelt nur ein Handy einmalig und widerruft auch dessen Sitzung", async () 
   });
   expect((await connect({ phone: phone.phoneKey })).revoked).toBe(true);
 });
+it("hält die Solo-Karte privat, schützt die Lobby und stellt die Einstellungen wieder her", async () => {
+  const host = await connect({ key: server.host.split("#")[1] });
+  const screen = await connect();
+  const control = (c: typeof host, r: Command) =>
+    call((done) => c.socket.emit("control", r, done));
+  const rules = { ...preset(), discussion: 187 };
+  await control(host, { cmd: "configure", rules });
+  await control(host, { cmd: "bots", total: 5 });
+  expect(await control(screen, { cmd: "bots", total: 0 })).toEqual({
+    error: "VERBOTEN",
+  });
+  expect(await control(host, { cmd: "solo", turn: 0, role: "seer" })).toEqual(
+    {},
+  );
+  await expect.poll(() => host.panel?.solo?.role).toBe("seer");
+  await expect.poll(() => screen.s.phase).toBe("cards");
+  expect(screen.panel).toBeUndefined();
+  expect(screen.s.people.some((p) => p.role)).toBe(false);
+  expect(
+    await control(host, { cmd: "next", turn: host.s.turn }),
+  ).toHaveProperty("error");
+  const action = { kind: "ready" as const, turn: host.s.turn, ids: [] };
+  expect(await control(screen, { cmd: "soloAct", action })).toEqual({
+    error: "VERBOTEN",
+  });
+  await control(host, { cmd: "soloAct", action });
+  await expect.poll(() => host.s.phase).toBe("watch");
+  await control(host, { cmd: "stop", turn: host.s.turn });
+  await expect.poll(() => host.s.phase).toBe("end");
+  await control(host, { cmd: "reset", turn: host.s.turn });
+  await expect.poll(() => host.s.phase).toBe("lobby");
+  expect(host.s.rules).toEqual(rules);
+  expect(host.s.people).toHaveLength(5);
+  expect(host.panel?.solo).toBeUndefined();
+  const player = await join("Gast");
+  expect(await control(host, { cmd: "solo", turn: host.s.turn })).toEqual({
+    error: "SOLO",
+  });
+  expect(
+    await call((done) =>
+      player.socket.emit(
+        "speak",
+        { turn: host.s.turn, target: "bot-1", kind: "vision" },
+        done,
+      ),
+    ),
+  ).toHaveProperty("error");
+});
 async function group() {
   const host = await connect({ key: server.host.split("#")[1] });
   const screen = await connect({ key: "falsch" });
